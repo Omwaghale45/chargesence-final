@@ -2,18 +2,33 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { MOCK_DB } from '../data/mock-db'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts'
-import { Users, Shield, MapPin, Search, Sparkles, Loader2, Info, Sliders, CheckCircle } from 'lucide-react'
+import { Users, Shield, MapPin, Search, Sparkles, Loader2, Info, Sliders, CheckCircle, Building2 } from 'lucide-react'
 import { askGemini } from '../lib/gemini'
+import { useAuth } from '../context/AuthContext'
 
 function getGrade(score: number) {
-  if (score >= 80) return { grade: 'A', color: '#10b981', label: 'EV-Ready' }
-  if (score >= 60) return { grade: 'B', color: '#3b82f6', label: 'Developing' }
-  if (score >= 40) return { grade: 'C', color: '#f59e0b', label: 'Needs Investment' }
-  return { grade: 'D', color: '#ef4444', label: 'Underserved' }
+  if (score >= 80) return { grade: 'A', color: '#059669', label: 'EV-Ready' }
+  if (score >= 60) return { grade: 'B', color: '#2563eb', label: 'Developing' }
+  if (score >= 40) return { grade: 'C', color: '#d97706', label: 'Needs Investment' }
+  return { grade: 'D', color: '#dc2626', label: 'Underserved' }
 }
 
 export default function CommunityScore() {
   const { pincodes, stations } = MOCK_DB
+  const { user, role, managedStations } = useAuth()
+  const isManager = role === 'station_manager'
+
+  // Filter strictly for station manager
+  const targetPincodes = isManager
+    ? pincodes.filter(p => managedStations.some(s => s.pincodeId === p.id))
+    : pincodes
+
+  const targetStations = isManager
+    ? managedStations
+    : stations
+
+  const displayPincodes = targetPincodes.length > 0 ? targetPincodes : pincodes
+
   const [search, setSearch] = useState('')
 
   // Sliders for dynamic weights
@@ -33,12 +48,12 @@ export default function CommunityScore() {
     for (let i = 0; i < areaName.length; i++) {
       sum += areaName.charCodeAt(i)
     }
-    return 35 + (sum % 56) // Deterministic value between 35 and 90
+    return 35 + (sum % 56)
   }
 
   const computeCCS = (pincode: any) => {
-    const nearbyChargers = stations.filter(s => s.pincodeId === pincode.id).length
-    const chargerDensityIndex = Math.min((nearbyChargers / 3) * 100, 100)
+    const nearbyChargers = targetStations.filter(s => s.pincodeId === pincode.id).length
+    const chargerDensityIndex = Math.min((nearbyChargers / 2) * 100, 100)
     const gridHeadroom = ((pincode.availableCapacityMW * 1000 - pincode.peakDemandMW * 1000) / (pincode.availableCapacityMW * 1000)) * 100
     const transitProximity = getDeterministicTransit(pincode.area)
     const incomeProxy = 30 + pincode.evAdoptionIndex * 70
@@ -56,7 +71,7 @@ export default function CommunityScore() {
     return Math.round(score)
   }
 
-  const zoneScores = pincodes.map(p => {
+  const zoneScores = displayPincodes.map(p => {
     const ccs = computeCCS(p)
     const g = getGrade(ccs)
     return { ...p, ccs, ...g }
@@ -68,15 +83,16 @@ export default function CommunityScore() {
   zoneScores.forEach(z => gradeCounts[z.grade as keyof typeof gradeCounts]++)
   
   const gradeData = [
-    { grade: 'A — EV-Ready', count: gradeCounts.A, fill: '#10b981' },
-    { grade: 'B — Developing', count: gradeCounts.B, fill: '#3b82f6' },
-    { grade: 'C — Needs Investment', count: gradeCounts.C, fill: '#f59e0b' },
-    { grade: 'D — Underserved', count: gradeCounts.D, fill: '#ef4444' },
+    { grade: 'A — EV-Ready', count: gradeCounts.A, fill: '#059669' },
+    { grade: 'B — Developing', count: gradeCounts.B, fill: '#2563eb' },
+    { grade: 'C — Needs Investment', count: gradeCounts.C, fill: '#d97706' },
+    { grade: 'D — Underserved', count: gradeCounts.D, fill: '#dc2626' },
   ]
 
-  const avgCCS = Math.round(zoneScores.reduce((s, z) => s + z.ccs, 0) / zoneScores.length)
+  const avgCCS = zoneScores.length 
+    ? Math.round(zoneScores.reduce((s, z) => s + z.ccs, 0) / zoneScores.length) 
+    : 0
 
-  // Compute live equation percentages for rendering
   const sumWeights = wDensity + wHeadroom + wTransit + wIncome
   const densityPercent = sumWeights > 0 ? Math.round((wDensity / sumWeights) * 100) : 0
   const headroomPercent = sumWeights > 0 ? Math.round((wHeadroom / sumWeights) * 100) : 0
@@ -93,14 +109,14 @@ export default function CommunityScore() {
 
     setLoadingRecs(prev => ({ ...prev, [zone.id]: true }))
     try {
-      const prompt = `Give specific advisory recommendations for improving the Community Charging Score (CCS) for the area: ${zone.area} (Pincode: ${zone.pincode}, District: ${zone.district}).
+      const prompt = `Give specific advisory recommendations for improving the Community Charging Score (CCS) for the area: ${zone.area} (Pincode: ${zone.pincode}, District: ${zone.district}), Indore.
 The current metrics are:
 - Current CCS: ${zone.ccs}
 - Grade: ${zone.grade} (${zone.label})
 - Peak Demand: ${zone.peakDemandMW} MW
 - Available capacity: ${zone.availableCapacityMW} MW
 - Current Equation weight allocation: Charger Density: ${densityPercent}%, Grid Headroom: ${headroomPercent}%, Transit Proximity: ${transitPercent}%, Income index: ${incomePercent}%.
-Provide 3 tailored action steps (under 100 words total) focused on charger density, solar integration, and grid reinforcement based on these specific parameter weights.`
+Provide 3 tailored action steps (under 100 words total) focused on charger density, solar integration, and grid reinforcement.`
       const advice = await askGemini(prompt)
       setRecs(prev => ({ ...prev, [zone.id]: advice }))
     } catch (e) {
@@ -111,221 +127,232 @@ Provide 3 tailored action steps (under 100 words total) focused on charger densi
   }
 
   const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } }
-  const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } }
+  const item = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0 } }
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
-      <motion.div variants={item}>
-        <h1 className="text-2xl font-bold text-white">Community Charging Score (CCS)</h1>
-        <p className="text-slate-400 mt-1">Public-facing EV-readiness metric per zone — empowering citizens, RWAs, and planners</p>
-      </motion.div>
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 bg-white text-slate-900 pb-16">
+      
+      {/* Header Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
+        <motion.div variants={item}>
+          <div className="flex items-center gap-2 mb-2">
+            {isManager ? (
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-bold flex items-center gap-1">
+                <Building2 size={13} /> Scoped strictly to your {managedStations.length} owned charging hubs
+              </span>
+            ) : (
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                MP Smart Cities Mission Index
+              </span>
+            )}
+          </div>
+          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight font-space">
+            {isManager ? 'Owned Station Community Charging Score (CCS)' : 'Community Charging Score (CCS)'}
+          </h1>
+          <p className="text-slate-600 text-sm mt-1 max-w-2xl">
+            {isManager
+              ? `EV-readiness rating and citizen access index for your station zones (${displayPincodes.map(p => p.area.split('/')[0]).join(', ')}).`
+              : 'Public-facing EV-readiness metric per zone across Indore — empowering citizens, RWAs, and planners.'}
+          </p>
+        </motion.div>
+      </div>
 
       {/* Dynamic Equation and Weights Sandbox */}
-      <motion.div variants={item} className="glass-panel rounded-xl p-6 border border-dark-700/50">
-        <h2 className="font-semibold text-white mb-2 flex items-center gap-2">
-          <Sliders size={18} className="text-brand" /> CCS Weights Customization Sandbox
+      <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-slate-50 border border-slate-200 shadow-sm space-y-4">
+        <h2 className="font-bold text-slate-900 text-base flex items-center gap-2">
+          <Sliders size={18} className="text-emerald-600" /> CCS Weights Customization Sandbox
         </h2>
-        <p className="text-xs text-slate-400 mb-6">
-          Adjust the priority weights below. The overall scores, grades, chart distribution, and AI recommendations will update in real-time.
+        <p className="text-xs text-slate-500 mb-6">
+          Adjust priority weights below. The overall scores, grades, chart distribution, and AI recommendations update in real-time.
         </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
           <div className="space-y-2">
-            <div className="flex justify-between text-xs font-semibold">
-              <span className="text-slate-300">Charger Density</span>
-              <span className="text-brand">{densityPercent}%</span>
+            <div className="flex justify-between text-xs font-bold">
+              <span className="text-slate-700">Charger Density</span>
+              <span className="text-emerald-700">{densityPercent}%</span>
             </div>
             <input 
               type="range" min="0" max="100" value={wDensity} 
               onChange={e => setWDensity(Number(e.target.value))} 
-              className="w-full accent-brand cursor-pointer"
+              className="w-full accent-emerald-600 cursor-pointer"
             />
-            <span className="text-[10px] text-slate-500 block">Existing public chargers per sq km</span>
+            <span className="text-[10px] text-slate-500 block">Existing plugs in station zone</span>
           </div>
 
           <div className="space-y-2">
-            <div className="flex justify-between text-xs font-semibold">
-              <span className="text-slate-300">Grid Headroom</span>
-              <span className="text-blue-400">{headroomPercent}%</span>
+            <div className="flex justify-between text-xs font-bold">
+              <span className="text-slate-700">Grid Headroom</span>
+              <span className="text-blue-700">{headroomPercent}%</span>
             </div>
             <input 
               type="range" min="0" max="100" value={wHeadroom} 
               onChange={e => setWHeadroom(Number(e.target.value))} 
-              className="w-full accent-blue-400 cursor-pointer"
+              className="w-full accent-blue-600 cursor-pointer"
             />
-            <span className="text-[10px] text-slate-500 block">Unused transformer feeder capacity</span>
+            <span className="text-[10px] text-slate-500 block">Available transformer capacity</span>
           </div>
 
           <div className="space-y-2">
-            <div className="flex justify-between text-xs font-semibold">
-              <span className="text-slate-300">Transit Proximity</span>
-              <span className="text-amber-400">{transitPercent}%</span>
+            <div className="flex justify-between text-xs font-bold">
+              <span className="text-slate-700">Transit Proximity</span>
+              <span className="text-purple-700">{transitPercent}%</span>
             </div>
             <input 
               type="range" min="0" max="100" value={wTransit} 
               onChange={e => setWTransit(Number(e.target.value))} 
-              className="w-full accent-amber-400 cursor-pointer"
+              className="w-full accent-purple-600 cursor-pointer"
             />
-            <span className="text-[10px] text-slate-500 block">Distance to main corridors/metro hubs</span>
+            <span className="text-[10px] text-slate-500 block">Distance to metro & BRTS</span>
           </div>
 
           <div className="space-y-2">
-            <div className="flex justify-between text-xs font-semibold">
-              <span className="text-slate-300">Income & EV Adoption</span>
-              <span className="text-purple-400">{incomePercent}%</span>
+            <div className="flex justify-between text-xs font-bold">
+              <span className="text-slate-700">Income & Adoption</span>
+              <span className="text-amber-700">{incomePercent}%</span>
             </div>
             <input 
               type="range" min="0" max="100" value={wIncome} 
               onChange={e => setWIncome(Number(e.target.value))} 
-              className="w-full accent-purple-400 cursor-pointer"
+              className="w-full accent-amber-500 cursor-pointer"
             />
-            <span className="text-[10px] text-slate-500 block">Relative vehicle ownership potential</span>
-          </div>
-        </div>
-
-        <div className="bg-dark-950 p-4 rounded-xl border border-dark-700/80 font-mono text-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="text-[10px] text-slate-500 block uppercase font-sans font-semibold">Live CCS Formula</span>
-            <div className="text-white text-sm break-all">
-              CCS = <span className="text-brand">{(densityPercent/100).toFixed(2)}</span> × Density + <span className="text-blue-400">{(headroomPercent/100).toFixed(2)}</span> × Headroom + <span className="text-amber-400">{(transitPercent/100).toFixed(2)}</span> × Transit + <span className="text-purple-400">{(incomePercent/100).toFixed(2)}</span> × Adoption
-            </div>
-          </div>
-          <div className="flex gap-6 shrink-0 border-t md:border-t-0 md:border-l border-dark-700/80 pt-3 md:pt-0 md:pl-6">
-            {[
-              { label: 'Avg CCS', value: avgCCS, color: 'text-brand' },
-              { label: 'EV-Ready Zones', value: gradeCounts.A, color: 'text-brand' },
-              { label: 'Underserved', value: gradeCounts.D, color: 'text-red-400' },
-            ].map(m => (
-              <div key={m.label} className="text-center">
-                <div className={`text-2xl font-bold ${m.color}`}>{m.value}</div>
-                <div className="text-[10px] text-slate-500 font-sans mt-0.5">{m.label}</div>
-              </div>
-            ))}
+            <span className="text-[10px] text-slate-500 block">Demographic adoption potential</span>
           </div>
         </div>
       </motion.div>
 
+      {/* Grade Breakdown & Average Score */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Grade Distribution */}
-        <motion.div variants={item} className="glass-panel rounded-xl p-6">
-          <h2 className="font-semibold text-white mb-2">Grade Distribution</h2>
-          <p className="text-xs text-slate-400 mb-4">Pincode split by readiness categories under current weightings</p>
-          <div className="h-56">
+        <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm">
+          <h3 className="font-bold text-slate-900 text-sm mb-1">Average Readiness Score</h3>
+          <p className="text-slate-500 text-xs mb-4">
+            {isManager ? 'Across your managed station zones' : 'Across all monitored Indore zones'}
+          </p>
+          <div className="flex items-center justify-center p-6 bg-slate-50 rounded-2xl border border-slate-200">
+            <div className="text-center">
+              <span className="text-5xl font-extrabold text-emerald-700 font-space">{avgCCS}</span>
+              <span className="text-slate-500 text-xs block mt-1">out of 100</span>
+              <div className="mt-2 text-xs font-bold text-slate-800">
+                Grade: {getGrade(avgCCS).grade} ({getGrade(avgCCS).label})
+              </div>
+            </div>
+          </div>
+        </motion.div>
+
+        <motion.div variants={item} className="lg:col-span-2 rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm">
+          <h3 className="font-bold text-slate-900 text-sm mb-1">Grade Distribution</h3>
+          <p className="text-slate-500 text-xs mb-4">
+            {isManager ? 'Zone readiness breakdown for your hub territories' : 'EV-readiness classification across Indore'}
+          </p>
+          <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={gradeData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-                <XAxis dataKey="grade" stroke="#9ca3af" fontSize={9} tickLine={false} axisLine={false} />
-                <YAxis stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#f8fafc', borderRadius: '0.5rem' }} />
-                <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                  {gradeData.map((e, i) => <Cell key={i} fill={e.fill} />)}
+              <BarChart data={gradeData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="grade" stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.5rem', fontSize: '11px' }} />
+                <Bar dataKey="count" radius={[6, 6, 0, 0]} barSize={36}>
+                  {gradeData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.fill} />
+                  ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
         </motion.div>
-
-        {/* Zone Scores Table */}
-        <motion.div variants={item} className="lg:col-span-2 glass-panel rounded-xl p-6 flex flex-col">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-            <div>
-              <h2 className="font-semibold text-white">Zone Scores & Grading</h2>
-              <p className="text-xs text-slate-400 mt-0.5">Real-time calculations for individual MPPKVVCL feeders (Indore)</p>
-            </div>
-            <div className="relative w-full sm:w-56">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-              <input 
-                type="text" value={search} onChange={e => setSearch(e.target.value)} 
-                placeholder="Filter by area or pincode" 
-                className="w-full pl-9 pr-3 py-1.5 bg-dark-900 border border-dark-600 rounded-lg text-sm text-white focus:outline-none focus:border-brand" 
-              />
-            </div>
-          </div>
-          
-          <div className="overflow-y-auto max-h-[350px] space-y-2 flex-1 pr-1">
-            {filtered.map(z => (
-              <div key={z.id} className="flex flex-col p-3 bg-dark-900/50 rounded-lg border border-dark-700/50 gap-2">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div>
-                    <div className="text-sm text-white font-medium">{z.area}</div>
-                    <div className="text-xs text-slate-500">{z.pincode} · {z.district}</div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-24 h-2 bg-dark-700 rounded-full overflow-hidden shrink-0">
-                      <div className="h-full rounded-full transition-all duration-300" style={{ width: `${z.ccs}%`, backgroundColor: z.color }} />
-                    </div>
-                    <span className="text-base font-bold w-6 text-right" style={{ color: z.color }}>{z.ccs}</span>
-                    <span className="text-[11px] px-2 py-0.5 rounded-full font-medium w-16 text-center" style={{ backgroundColor: z.color + '20', color: z.color }}>{z.grade}</span>
-                    
-                    <button
-                      onClick={() => handleAIRecommendations(z)}
-                      className="px-2.5 py-1 bg-brand/10 hover:bg-brand/20 text-brand text-xs font-semibold rounded border border-brand/20 transition-all flex items-center gap-1 shrink-0"
-                    >
-                      <Sparkles size={11} />
-                      {activeZoneId === z.id ? 'Close' : 'AI Advice'}
-                    </button>
-                  </div>
-                </div>
-
-                {/* CCS Advisor panel */}
-                <AnimatePresence>
-                  {activeZoneId === z.id && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      className="overflow-hidden border-t border-dark-700/50 pt-2 mt-1"
-                    >
-                      <div className="p-3 bg-dark-900/80 rounded border border-dark-700/50 text-[11px] text-slate-300 font-mono whitespace-pre-wrap leading-relaxed">
-                        {loadingRecs[z.id] ? (
-                          <div className="flex items-center gap-2 text-slate-400">
-                            <Loader2 size={12} className="animate-spin text-brand" />
-                            Analyzing zone infrastructure and drafting recommendation brief...
-                          </div>
-                        ) : (
-                          recs[z.id]
-                        )}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            ))}
-          </div>
-        </motion.div>
       </div>
 
-      {/* Educational Glossary for Community Members */}
-      <motion.div variants={item} className="glass-panel rounded-xl p-6">
-        <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-          <Info size={16} className="text-brand" /> Community Metrics Definition Guide
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
-          <div className="p-3 bg-dark-900/40 rounded-lg space-y-1">
-            <span className="font-semibold text-brand">1. Charger Density</span>
-            <p className="text-slate-400">
-              The concentration of functional AC/DC charging guns in the zone. High density reduces search times and queues, raising civic score.
-            </p>
+      {/* Zone Scores Table with AI Advisor */}
+      <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="font-bold text-slate-900 text-base">
+              {isManager ? 'Owned Station Zone Readiness Index' : 'Indore Area Readiness Index'}
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">Click ✨ AI Advice for personalized remediation steps</p>
           </div>
-          <div className="p-3 bg-dark-900/40 rounded-lg space-y-1">
-            <span className="font-semibold text-blue-400">2. Grid Headroom</span>
-            <p className="text-slate-400">
-              Available power margin at regional substations during peak hours. High headroom means the grid can host new chargers without tripping safety relays.
-            </p>
-          </div>
-          <div className="p-3 bg-dark-900/40 rounded-lg space-y-1">
-            <span className="font-semibold text-amber-400">3. Transit Proximity</span>
-            <p className="text-slate-400">
-              Proximity to national highways, commuter train lines, and major ring roads. Chargers near transit serve commercial and logistics fleets.
-            </p>
-          </div>
-          <div className="p-3 bg-dark-900/40 rounded-lg space-y-1">
-            <span className="font-semibold text-purple-400">4. Income & Adoption</span>
-            <p className="text-slate-400">
-              A composite proxy of demographic income and EV purchase rates. Predicts immediate domestic charging demand and charger usage likelihood.
-            </p>
+          <div className="relative w-56 sm:w-64">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search area or pincode..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500 shadow-sm font-semibold"
+            />
           </div>
         </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="py-3 px-3">Zone / Pincode</th>
+                <th className="py-3 px-3">CCS Score</th>
+                <th className="py-3 px-3">Grade</th>
+                <th className="py-3 px-3">Peak Demand</th>
+                <th className="py-3 px-3">Available Cap</th>
+                <th className="py-3 px-3 text-right">AI Advisor</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.map(zone => (
+                <tr key={zone.id} className="hover:bg-slate-50 transition-colors">
+                  <td className="py-3.5 px-3 font-bold text-slate-900">
+                    {zone.area} <span className="text-slate-400 font-mono text-[11px]">({zone.pincode})</span>
+                  </td>
+                  <td className="py-3.5 px-3 font-extrabold text-emerald-700 font-space text-sm">{zone.ccs} / 100</td>
+                  <td className="py-3.5 px-3">
+                    <span 
+                      className="px-2.5 py-0.5 rounded-full text-[10px] font-bold" 
+                      style={{ backgroundColor: `${zone.color}15`, color: zone.color, border: `1px solid ${zone.color}30` }}
+                    >
+                      Grade {zone.grade} · {zone.label}
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-3 text-slate-600 font-mono">{zone.peakDemandMW.toFixed(1)} MW</td>
+                  <td className="py-3.5 px-3 text-slate-600 font-mono">{zone.availableCapacityMW.toFixed(1)} MW</td>
+                  <td className="py-3.5 px-3 text-right">
+                    <button
+                      onClick={() => handleAIRecommendations(zone)}
+                      className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold rounded-xl border border-emerald-200 transition-all shadow-sm"
+                    >
+                      {activeZoneId === zone.id ? 'Hide Advice' : '✨ AI Advice'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* AI Recommendations Expander */}
+        <AnimatePresence>
+          {activeZoneId && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="p-5 bg-emerald-50/60 border border-emerald-200 rounded-2xl mt-3 text-xs text-slate-800 leading-relaxed">
+                {loadingRecs[activeZoneId] ? (
+                  <div className="flex items-center gap-2 text-emerald-700 font-medium">
+                    <Loader2 size={14} className="animate-spin text-emerald-600" />
+                    Generating tailored remediation recommendations via Gemini AI...
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-xs flex items-center gap-1.5 text-emerald-800">
+                      <Sparkles size={14} className="text-emerald-600" /> Tailored EV Readiness Improvement Plan
+                    </h4>
+                    <p className="whitespace-pre-line text-slate-700">{recs[activeZoneId]}</p>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </motion.div>
     </motion.div>
   )

@@ -1,0 +1,90 @@
+{
+  "model_id": "Solar-Synergy-v2",
+  "region": "Indore Municipal Corporation (IMC) / Malwa",
+  "total_zones_evaluated": 8,
+  "solar_first_zones_count": 6,
+  "annual_co2_abatement_tons": 1280,
+  "grid_curtailment_mitigation_pct": 42.1,
+  "leaderboard": [
+    {
+      "pincode": "452018",
+      "area_name": "Super Corridor SEZ",
+      "daily_ghi_kwh": 5.85,
+      "rooftop_potential_score": 96,
+      "ev_demand_overlap_score": 92,
+      "grid_dependency_reduction_pct": 88,
+      "solar_synergy_index": 94.3,
+      "classification": "Solar-First EV Fast Charging Site"
+    },
+    {
+      "pincode": "452010",
+      "area_name": "Vijay Nagar Scheme 54",
+      "daily_ghi_kwh": 5.62,
+      "rooftop_potential_score": 88,
+      "ev_demand_overlap_score": 94,
+      "grid_dependency_reduction_pct": 82,
+      "solar_synergy_index": 90.6,
+      "classification": "Solar-First EV Fast Charging Site"
+    },
+    {
+      "pincode": "452011",
+      "area_name": "Rau / AB Road Bypass",
+      "daily_ghi_kwh": 5.75,
+      "rooftop_potential_score": 91,
+      "ev_demand_overlap_score": 78,
+      "grid_dependency_reduction_pct": 84,
+      "solar_synergy_index": 88.4,
+      "classification": "Solar-First EV Fast Charging Site"
+    },
+    {
+      "pincode": "452016",
+      "area_name": "Palasia Commercial Hub",
+      "daily_ghi_kwh": 5.25,
+      "rooftop_potential_score": 74,
+      "ev_demand_overlap_score": 89,
+      "grid_dependency_reduction_pct": 71,
+      "solar_synergy_index": 82.0,
+      "classification": "Solar-First EV Fast Charging Site"
+    },
+    {
+      "pincode": "452005",
+      "area_name": "Pologround Industrial Estate",
+      "daily_ghi_kwh": 5.4,
+      "rooftop_potential_score": 85,
+      "ev_demand_overlap_score": 65,
+      "grid_dependency_reduction_pct": 79,
+      "solar_synergy_index": 80.8,
+      "classification": "Solar-First EV Fast Charging Site"
+    },
+    {
+      "pincode": "452008",
+      "area_name": "Bhawarkua University Hub",
+      "daily_ghi_kwh": 5.15,
+      "rooftop_potential_score": 68,
+      "ev_demand_overlap_score": 81,
+      "grid_dependency_reduction_pct": 66,
+      "solar_synergy_index": 77.2,
+      "classification": "Solar-First EV Fast Charging Site"
+    },
+    {
+      "pincode": "452009",
+      "area_name": "Annapurna Residential Zone",
+      "daily_ghi_kwh": 5.05,
+      "rooftop_potential_score": 58,
+      "ev_demand_overlap_score": 70,
+      "grid_dependency_reduction_pct": 60,
+      "solar_synergy_index": 70.5,
+      "classification": "Grid-Support EV Charging Site"
+    },
+    {
+      "pincode": "452001",
+      "area_name": "Rajwada / Central MG Road",
+      "daily_ghi_kwh": 4.95,
+      "rooftop_potential_score": 42,
+      "ev_demand_overlap_score": 86,
+      "grid_dependency_reduction_pct": 54,
+      "solar_synergy_index": 69.0,
+      "classification": "Grid-Support EV Charging Site"
+    }
+  ]
+}

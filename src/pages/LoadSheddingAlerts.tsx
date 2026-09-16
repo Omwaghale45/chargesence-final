@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { MOCK_DB } from '../data/mock-db'
-import { AlertTriangle, Shield, Siren, Radio, CheckCircle, Sparkles, Loader2, Cpu, Activity, Thermometer } from 'lucide-react'
+import { AlertTriangle, Shield, Siren, Radio, CheckCircle, Sparkles, Loader2, Cpu, Activity, Thermometer, Building2 } from 'lucide-react'
 import { askGemini } from '../lib/gemini'
+import { useAuth } from '../context/AuthContext'
 
 interface Alert { 
   id: string 
@@ -12,13 +13,12 @@ interface Alert {
   timestamp: Date 
   message: string 
   resolved: boolean 
-  // Simulated telemetry characteristics
   telemetry: {
-    current: number // Amps
-    voltage: number // Volts
-    powerFactor: number // cos phi
-    thermalDegradation: number // theta scale
-    thd: number // Total Harmonic Distortion %
+    current: number
+    voltage: number
+    powerFactor: number
+    thermalDegradation: number
+    thd: number
   }
 }
 
@@ -28,7 +28,6 @@ function generateAlerts(pincodes: any[]): Alert[] {
     const peakF = p.forecasts.reduce((a: any, b: any) => a.predictedDemandKw > b.predictedDemandKw ? a : b)
     const util = peakF.predictedDemandKw / (p.availableCapacityMW * 1000)
     
-    // Deterministic telemetry generator based on pincode available capacity
     const currentBase = Math.round(util * 400)
     const voltageSag = Math.round(415 - util * 20)
     const pf = Math.round((0.95 - util * 0.08) * 100) / 100
@@ -65,7 +64,18 @@ function generateAlerts(pincodes: any[]): Alert[] {
 
 export default function LoadSheddingAlerts() {
   const { pincodes } = MOCK_DB
-  const [alerts, setAlerts] = useState<Alert[]>(() => generateAlerts(pincodes))
+  const { user, role, managedStations } = useAuth()
+  const isManager = role === 'station_manager'
+
+  const allAlerts = generateAlerts(pincodes)
+  const targetAlerts = isManager
+    ? allAlerts.filter(a => managedStations.some(s => {
+        const pinObj = pincodes.find(p => p.id === s.pincodeId)
+        return pinObj && a.pincode === pinObj.pincode
+      }))
+    : allAlerts
+
+  const [alerts, setAlerts] = useState<Alert[]>(targetAlerts.length > 0 ? targetAlerts : allAlerts)
 
   // Alert Explanation States
   const [activeReportId, setActiveReportId] = useState<string | null>(null)
@@ -88,9 +98,13 @@ The alert details are:
 - Level: ${alert.level} capacity utilization on local feeder.
 - Initial Trigger: ${alert.message}
 - Feeder Telemetry: Current ${alert.telemetry.current}A, Voltage ${alert.telemetry.voltage}V (nom: 415V), THD-I ${alert.telemetry.thd}%, Pf ${alert.telemetry.powerFactor}, Thermal Aging factor ${alert.telemetry.thermalDegradation}x.
-Provide a plain-English explanation of why this happened, the grid consequences (transformer strain, voltage fluctuations, safety hazards), and 3 specific actions that the utility and local residents should take to remediate the issue. Keep it professional and structured.`
-      const explanation = await askGemini(prompt)
-      setReports(prev => ({ ...prev, [alert.id]: explanation }))
+Include:
+1. Executive Summary & Root Cause Analysis
+2. Feeder Physical Impact Evaluation
+3. Actionable Mitigation Protocol (sub-second throttling, emergency circuit isolation, transformer load-shifting).
+Keep the response under 150 words and professional.`
+      const reply = await askGemini(prompt)
+      setReports(prev => ({ ...prev, [alert.id]: reply }))
     } catch (e) {
       setReports(prev => ({ ...prev, [alert.id]: 'Failed to generate incident report.' }))
     } finally {
@@ -98,7 +112,7 @@ Provide a plain-English explanation of why this happened, the grid consequences 
     }
   }
 
-  function resolve(id: string) {
+  function resolveAlert(id: string) {
     setAlerts(prev => prev.map(a => a.id === id ? { ...a, resolved: true } : a))
   }
 
@@ -106,199 +120,207 @@ Provide a plain-English explanation of why this happened, the grid consequences 
   const warnings = alerts.filter(a => a.level === '90%' && !a.resolved).length
   const resolved = alerts.filter(a => a.resolved).length
 
-  const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.05 } } }
-  const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } }
+  const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08 } } }
+  const item = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0 } }
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
-      <motion.div variants={item}>
-        <h1 className="text-2xl font-bold text-white">Dynamic Load Shedding Alerts</h1>
-        <p className="text-slate-400 mt-1">Prioritized charger protection with tiered alerts to prevent transformer blowouts</p>
-      </motion.div>
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 bg-white text-slate-900 pb-16">
+      
+      {/* Header Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
+        <motion.div variants={item}>
+          <div className="flex items-center gap-2 mb-2">
+            {isManager ? (
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-bold flex items-center gap-1">
+                <Building2 size={13} /> Scoped strictly to your {managedStations.length} owned charging station feeders
+              </span>
+            ) : (
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 font-bold">
+                MPPKVVCL Automated Grid Protection
+              </span>
+            )}
+          </div>
+          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight font-space">
+            {isManager ? 'Owned Station Feeder Load Alerts' : 'Dynamic Load Shedding Alerts'}
+          </h1>
+          <p className="text-slate-600 text-sm mt-1 max-w-2xl">
+            {isManager
+              ? `Real-time feeder warnings and transformer overload protection for ${managedStations.map(s => s.name).join(', ')}.`
+              : 'Prioritized charger protection with tiered alerts to prevent transformer thermal trips across Indore.'}
+          </p>
+        </motion.div>
+      </div>
 
+      {/* KPI Cards */}
       <motion.div variants={container} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: 'Critical (≥95%)', value: critical, icon: Siren, color: 'text-red-400', bg: 'bg-red-400/10', border: 'border-red-500/30' },
-          { label: 'Warning (≥90%)', value: warnings, icon: AlertTriangle, color: 'text-amber-400', bg: 'bg-amber-400/10', border: 'border-amber-500/30' },
-          { label: 'Resolved', value: resolved, icon: CheckCircle, color: 'text-brand', bg: 'bg-brand/10', border: 'border-brand/30' },
+          { label: 'Critical (≥95%)', value: critical, icon: Siren, color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-200' },
+          { label: 'Warning (≥90%)', value: warnings, icon: AlertTriangle, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
+          { label: 'Resolved', value: resolved, icon: CheckCircle, color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200' },
         ].map(m => (
-          <motion.div key={m.label} variants={item} className={`glass-card rounded-xl p-5 border ${m.border}`}>
-            <div className="flex items-center gap-3 mb-3"><div className={`p-2 rounded-lg ${m.bg} ${m.color}`}><m.icon size={18} /></div><span className="text-xs text-slate-400">{m.label}</span></div>
-            <div className={`text-3xl font-bold ${m.color}`}>{m.value}</div>
+          <motion.div key={m.label} variants={item} className={`p-5 rounded-2xl bg-white border ${m.border} shadow-sm`}>
+            <div className="flex items-center gap-3 mb-3">
+              <div className={`p-2.5 rounded-xl ${m.bg} ${m.color}`}><m.icon size={18} /></div>
+              <span className="text-xs text-slate-500 font-bold">{m.label}</span>
+            </div>
+            <div className={`text-3xl font-extrabold ${m.color} font-space`}>{m.value}</div>
           </motion.div>
         ))}
       </motion.div>
 
       {/* Grid Protection & Dynamics Tutorial Card */}
-      <motion.div variants={item} className="glass-panel border-brand/20 bg-gradient-to-r from-dark-800 to-brand/5 rounded-xl p-6">
-        <h2 className="font-semibold text-white mb-3 flex items-center gap-2">
-          <Shield size={18} className="text-brand" /> Smart Grid Protection & Coincidence Safeguards
+      <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-slate-50 border border-slate-200 shadow-sm space-y-4">
+        <h2 className="font-bold text-slate-900 text-base flex items-center gap-2">
+          <Shield size={18} className="text-emerald-600" /> Smart Grid Protection & Coincidence Safeguards
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div className="p-3 bg-dark-900/60 rounded-lg border border-dark-600/50">
-            <span className="text-[11px] font-semibold text-brand block mb-1">Grid Voltage Sags</span>
-            <p className="text-slate-400">
-              When too many chargers draw power simultaneously on a single feeder circuit, the grid voltage drops below the nominal 415V (measured here as high as a 5% drop). This reduces power quality and damages residential appliances.
+          <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-1">
+            <span className="text-xs font-bold text-emerald-700 block">Grid Voltage Sags</span>
+            <p className="text-slate-600 leading-relaxed">
+              When multiple fast chargers draw power simultaneously on a single feeder circuit, the grid voltage drops below nominal 415V. Automated load-shifting protects power quality.
             </p>
           </div>
-          <div className="p-3 bg-dark-900/60 rounded-lg border border-dark-600/50">
-            <span className="text-[11px] font-semibold text-amber-400 block mb-1">Harmonic Distortion (THD-I)</span>
-            <p className="text-slate-400">
-              EV fast-charging hubs use large non-linear switch-mode rectifiers that introduce high-frequency current harmonics back into the feeder. High THD values (exceeding IEEE-519 standards of 5%) lead to overheating transformers.
+          <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-1">
+            <span className="text-xs font-bold text-amber-700 block">Harmonic Distortion (THD-I)</span>
+            <p className="text-slate-600 leading-relaxed">
+              EV fast-charging hubs use large non-linear rectifiers that introduce current harmonics into the feeder. THD exceeding 5% triggers Active Power Filter (APF) recommendations.
             </p>
           </div>
-          <div className="p-3 bg-dark-900/60 rounded-lg border border-dark-600/50">
-            <span className="text-[11px] font-semibold text-red-400 block mb-1">Transformer Thermal Aging</span>
-            <p className="text-slate-400">
-              Transformer oil heat increases exponentially with overloading. An insulation aging factor of 1.4x means the cellulose insulation paper degrades 40% faster, cutting a 30-year transformer's lifespan down to under a decade.
+          <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-sm space-y-1">
+            <span className="text-xs font-bold text-purple-700 block">Thermal Accelerated Aging</span>
+            <p className="text-slate-600 leading-relaxed">
+              Substation transformers operating under heavy peak coincident loads experience accelerated thermal breakdown of paper insulation, monitored in real-time via theta telemetry.
             </p>
           </div>
         </div>
       </motion.div>
 
-      <motion.div variants={item} className="glass-panel rounded-xl p-6">
-        <h2 className="font-semibold text-white mb-2">Alert Protocol</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-          <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-lg">
-            <div className="flex items-center gap-2 mb-2"><AlertTriangle size={16} className="text-amber-400" /><span className="text-sm font-semibold text-amber-400">Tier 1 — 90% Utilization</span></div>
-            <p className="text-xs text-slate-300">SMS/App push to MPPKVVCL field teams + EV users to unplug non-essential vehicles from the feeder.</p>
-          </div>
-          <div className="p-4 bg-red-500/5 border border-red-500/20 rounded-lg">
-            <div className="flex items-center gap-2 mb-2"><Siren size={16} className="text-red-400" /><span className="text-sm font-semibold text-red-400">Tier 2 — 95% Utilization</span></div>
-            <p className="text-xs text-slate-300">Auto-prioritize power to emergency-route chargers (hospitals, fire stations) and V2G-enabled chargers. Throttle non-critical residential loads.</p>
-          </div>
+      {/* Alert Feed */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold text-slate-900 text-base">
+            {isManager ? 'Live Incident Alerts for Owned Station Feeders' : 'Live Incident Alerts'}
+          </h2>
+          <span className="text-xs text-slate-500 font-medium">{alerts.length} Total Alerts</span>
         </div>
 
-        <h2 className="font-semibold text-white mb-4">Live Alert Feed</h2>
-        <div className="space-y-3 max-h-96 overflow-y-auto">
-          {alerts.map(a => (
-            <div key={a.id} className="flex flex-col p-4 bg-dark-900/40 border border-dark-700/50 rounded-lg space-y-3">
-              <div className="flex items-start gap-4">
-                <div className={`p-2 rounded-lg shrink-0 ${a.level === '95%' ? 'bg-red-400/10 text-red-400' : 'bg-amber-400/10 text-amber-400'}`}>
-                  {a.level === '95%' ? <Siren size={18} /> : <AlertTriangle size={18} />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-sm font-semibold text-white">{a.zone}</span>
-                    <span className="text-xs text-slate-500">{a.pincode}</span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${a.level === '95%' ? 'bg-red-500/20 text-red-400' : 'bg-amber-500/20 text-amber-400'}`}>{a.level}</span>
-                    {a.resolved && <span className="text-xs px-2 py-0.5 rounded-full bg-brand/20 text-brand">Resolved</span>}
-                  </div>
-                  <p className="text-xs text-slate-300">{a.message}</p>
-                  <p className="text-xs text-slate-500 mt-1">{a.timestamp.toLocaleTimeString()}</p>
-                </div>
-                
-                <div className="flex gap-2 shrink-0">
-                  <button 
-                    onClick={() => {
-                      setShowTelemetryId(showTelemetryId === a.id ? null : a.id)
-                    }}
-                    className="px-3 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 text-xs font-semibold rounded-lg border border-blue-500/20 transition-all flex items-center gap-1 shrink-0"
-                  >
-                    <Activity size={12} />
-                    {showTelemetryId === a.id ? 'Close Telemetry' : 'Telemetry Logs'}
-                  </button>
-
-                  <button 
-                    onClick={() => handleAIReport(a)}
-                    className="px-3 py-1.5 bg-brand/10 hover:bg-brand/20 text-brand text-xs font-semibold rounded-lg border border-brand/20 transition-all flex items-center gap-1 shrink-0"
-                  >
-                    <Sparkles size={12} />
-                    {activeReportId === a.id ? 'Close Report' : '✨ AI Report'}
-                  </button>
-                  
-                  {!a.resolved && (
-                    <button onClick={() => resolve(a.id)} className="px-3 py-1.5 bg-dark-700 hover:bg-brand/20 text-slate-400 hover:text-brand text-xs rounded-lg transition-colors border border-dark-600 hover:border-brand/30 shrink-0">
-                      Acknowledge
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Diagnostic Telemetry Logs Panel */}
-              <AnimatePresence>
-                {showTelemetryId === a.id && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="p-4 bg-dark-950 border border-blue-500/20 rounded-lg text-xs font-mono grid grid-cols-2 md:grid-cols-5 gap-4">
-                      <div>
-                        <span className="text-slate-500 block">CURRENT DRAW</span>
-                        <span className="text-sm font-bold text-white flex items-center gap-1 mt-0.5">
-                          <Activity size={12} className="text-blue-400" />
-                          {a.telemetry.current} A
+        {alerts.length === 0 ? (
+          <div className="p-8 text-center bg-slate-50 rounded-2xl border border-slate-200 text-slate-500 text-xs">
+            No active feeder alerts. Grid load is within safe operational thresholds.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {alerts.map(a => {
+              const isCrit = a.level === '95%'
+              return (
+                <div
+                  key={a.id}
+                  className={`p-5 rounded-2xl border transition-all ${
+                    a.resolved 
+                      ? 'bg-slate-50 border-slate-200 opacity-70' 
+                      : isCrit 
+                        ? 'bg-red-50/40 border-red-200 shadow-sm' 
+                        : 'bg-amber-50/40 border-amber-200 shadow-sm'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
+                          a.resolved 
+                            ? 'bg-slate-200 text-slate-700' 
+                            : isCrit 
+                              ? 'bg-red-100 text-red-800 border border-red-300' 
+                              : 'bg-amber-100 text-amber-800 border border-amber-300'
+                        }`}>
+                          {a.resolved ? 'RESOLVED' : `${a.level} Capacity Alert`}
                         </span>
+                        <span className="font-bold text-sm text-slate-900">{a.zone} ({a.pincode})</span>
                       </div>
-                      <div>
-                        <span className="text-slate-500 block">VOLTAGE</span>
-                        <span className="text-sm font-bold text-white flex items-center gap-1 mt-0.5">
-                          <Cpu size={12} className="text-purple-400" />
-                          {a.telemetry.voltage} V <span className="text-[10px] text-red-400">({Math.round((a.telemetry.voltage/415 - 1)*100)}%)</span>
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block">POWER FACTOR</span>
-                        <span className="text-sm font-bold text-white flex items-center gap-1 mt-0.5">
-                          <Activity size={12} className="text-amber-400" />
-                          {a.telemetry.powerFactor} (cos φ)
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block">THERMAL AGING</span>
-                        <span className="text-sm font-bold text-white flex items-center gap-1 mt-0.5">
-                          <Thermometer size={12} className="text-red-400" />
-                          {a.telemetry.thermalDegradation} x (θ)
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block">TOTAL HARMONICS</span>
-                        <span className="text-sm font-bold text-white flex items-center gap-1 mt-0.5">
-                          <Cpu size={12} className="text-brand" />
-                          {a.telemetry.thd}% (THD-I)
-                        </span>
-                      </div>
+                      <p className="text-xs text-slate-700 font-medium">{a.message}</p>
+                      <span className="text-[11px] text-slate-400 block">
+                        Logged: {a.timestamp.toLocaleTimeString()}
+                      </span>
                     </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
 
-              {/* Incident Report Panel */}
-              <AnimatePresence>
-                {activeReportId === a.id && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="p-4 bg-dark-900 border border-dark-700/50 rounded-lg text-xs text-slate-300 whitespace-pre-wrap leading-relaxed font-mono">
-                      {loadingReport[a.id] ? (
-                        <div className="flex items-center gap-2 text-slate-400">
-                          <Loader2 size={14} className="animate-spin text-brand" />
-                          Analyzing local grid state and writing incident report...
-                        </div>
-                      ) : (
-                        reports[a.id]
+                    <div className="flex items-center gap-2 self-start sm:self-center">
+                      <button
+                        onClick={() => setShowTelemetryId(showTelemetryId === a.id ? null : a.id)}
+                        className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
+                      >
+                        <Activity size={13} className="text-blue-600" />
+                        {showTelemetryId === a.id ? 'Hide Telemetry' : 'Telemetry'}
+                      </button>
+
+                      <button
+                        onClick={() => handleAIReport(a)}
+                        className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
+                      >
+                        <Sparkles size={13} className="text-emerald-600" />
+                        {activeReportId === a.id ? 'Hide Report' : 'AI Incident Report'}
+                      </button>
+
+                      {!a.resolved && (
+                        <button
+                          onClick={() => resolveAlert(a.id)}
+                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+                        >
+                          Resolve
+                        </button>
                       )}
                     </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          ))}
-        </div>
-      </motion.div>
+                  </div>
 
-      <motion.div variants={item} className="glass-panel rounded-xl p-5">
-        <h2 className="font-semibold text-white mb-2">Projected Impact</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-          <div className="flex items-center gap-3"><Shield size={16} className="text-brand" /><span className="text-slate-300"><strong className="text-brand">40%</strong> reduction in transformer failure-related outages</span></div>
-          <div className="flex items-center gap-3"><Radio size={16} className="text-blue-400" /><span className="text-slate-300"><strong className="text-blue-400">25%</strong> faster emergency response to grid faults via targeted alerts</span></div>
-        </div>
-      </motion.div>
+                  {/* Telemetry Drawer */}
+                  {showTelemetryId === a.id && (
+                    <div className="mt-4 pt-3 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs bg-white p-3.5 rounded-xl border border-slate-200 font-mono">
+                      <div>
+                        <span className="text-slate-400 text-[10px] block font-bold">CURRENT</span>
+                        <span className="font-bold text-slate-900">{a.telemetry.current} A</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 text-[10px] block font-bold">VOLTAGE</span>
+                        <span className="font-bold text-slate-900">{a.telemetry.voltage} V</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 text-[10px] block font-bold">POWER FACTOR</span>
+                        <span className="font-bold text-slate-900">{a.telemetry.powerFactor}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 text-[10px] block font-bold">THD-I</span>
+                        <span className="font-bold text-amber-600">{a.telemetry.thd}%</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 text-[10px] block font-bold">THERMAL AGING</span>
+                        <span className="font-bold text-red-600">{a.telemetry.thermalDegradation}x</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* AI Report Drawer */}
+                  {activeReportId === a.id && (
+                    <div className="mt-4 p-4 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 space-y-1.5 shadow-sm">
+                      {loadingReport[a.id] ? (
+                        <div className="flex items-center gap-2 text-emerald-700 font-medium">
+                          <Loader2 size={14} className="animate-spin text-emerald-600" />
+                          Generating official MPPKVVCL incident analysis via Gemini...
+                        </div>
+                      ) : (
+                        <div>
+                          <div className="font-bold text-slate-900 flex items-center gap-1.5 mb-1 text-emerald-800">
+                            <Sparkles size={13} className="text-emerald-600" /> Formal MPPKVVCL Incident Analysis
+                          </div>
+                          <p className="whitespace-pre-line leading-relaxed text-slate-600">{reports[a.id]}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
     </motion.div>
   )
 }

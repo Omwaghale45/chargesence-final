@@ -1,24 +1,52 @@
 import { useState } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { MOCK_DB } from '../data/mock-db'
-import { Calendar, Clock, IndianRupee, Zap, Info, Sparkles, AlertCircle, Award, CheckCircle } from 'lucide-react'
+import { 
+  Calendar, Clock, IndianRupee, Zap, Info, Sparkles, AlertCircle, 
+  Award, CheckCircle, Download, Car, QrCode, FileText, X, ShieldCheck,
+  CheckCircle2, ArrowRight
+} from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
+import QRCode from 'qrcode'
+import { downloadBookingReceiptPdf, ReceiptData } from '../lib/pdf-receipt'
+import { Link } from 'react-router-dom'
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i)
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-// Dynamic tariff schedule details
+// Preset vehicle models
+const POPULAR_VEHICLES = [
+  { name: 'Tata Nexon EV Max', battery: 40.5, port: 'CCS-2 (DC Fast)', maxKw: 50 },
+  { name: 'Tata Curvv EV 55', battery: 55.0, port: 'CCS-2 (DC Fast)', maxKw: 70 },
+  { name: 'Mahindra XEV 9e', battery: 79.0, port: 'CCS-2 (DC Ultra)', maxKw: 150 },
+  { name: 'MG Windsor EV', battery: 38.0, port: 'CCS-2 (DC Fast)', maxKw: 45 },
+  { name: 'Hyundai Ioniq 5', battery: 72.6, port: 'CCS-2 (Ultra 350kW)', maxKw: 150 },
+  { name: 'Ather 450 Apex', battery: 3.7, port: 'Ather Grid Port', maxKw: 7.4 },
+  { name: 'Ola S1 Pro Gen 3', battery: 4.0, port: 'Hypercharger Port', maxKw: 7.4 }
+]
+
 function getSlotStatus(hour: number, dayIdx: number) {
-  const isPeak = hour >= 18 && hour <= 22
-  const isMorning = hour >= 7 && hour <= 9
-  const isNight = hour >= 23 || hour <= 5
+  const isSolarSurplus = hour >= 11 && hour <= 15
+  const isPeak = hour >= 19 && hour <= 23
+  const isNight = hour >= 0 && hour <= 5
   const isWeekend = dayIdx >= 5
   
+  if (isSolarSurplus) {
+    return { 
+      status: 'solar' as const, 
+      price: 10, 
+      color: '#f59e0b', 
+      label: '☀️ Solar Surplus (−33%)', 
+      discount: 33,
+      desc: 'Rooftop PV surplus 11 AM–3 PM. Maximum green discount window.' 
+    }
+  }
   if (isPeak && !isWeekend) {
     return { 
       status: 'premium' as const, 
       price: 18, 
       color: '#ef4444', 
-      label: 'Peak Surge (+15%)', 
+      label: '🔴 Peak Grid Stress (+15%)', 
       discount: -15,
       desc: 'High industrial & domestic load. Discouraged charging window.' 
     }
@@ -27,45 +55,46 @@ function getSlotStatus(hour: number, dayIdx: number) {
     return { 
       status: 'discount' as const, 
       price: 12, 
-      color: '#10b981', 
-      label: 'Off-Peak (−20%)', 
+      color: '#059669', 
+      label: '🌙 Off-Peak (−20%)', 
       discount: 20,
-      desc: 'Excess wind/hydro generation. Highly encouraged charging window.' 
+      desc: 'Excess wind/solar generation. Highly encouraged charging window.' 
     }
   }
   return { 
     status: 'normal' as const, 
     price: 15, 
-    color: '#60a5fa', 
-    label: 'Standard Rate', 
+    color: '#2563eb', 
+    label: '🔵 Standard Rate', 
     discount: 0,
     desc: 'Average grid load. Standard grid integration pricing.' 
   }
 }
 
 export default function SlotBooking() {
-  const { stations } = MOCK_DB
-  const [selectedStation, setSelectedStation] = useState(stations[0])
-  const [booked, setBooked] = useState<Set<string>>(new Set(['0-23', '0-0', '1-1', '2-2'])) // pre-fill a few for illustration
-  const [showSuccess, setShowSuccess] = useState(false)
-  const [activeTariffSection, setActiveTariffSection] = useState<'tou' | 'coincidence' | 'vpp'>('tou')
+  const { stations, pincodes } = MOCK_DB
+  const { user } = useAuth()
   
+  const [selectedStation, setSelectedStation] = useState(stations[0])
+  const [selectedVehicle, setSelectedVehicle] = useState(POPULAR_VEHICLES[0])
+  const [batterySize, setBatterySize] = useState(selectedVehicle.battery)
+  const [chargeAmount, setChargeAmount] = useState(60)
+  const [chargerPower, setChargerPower] = useState(50)
+  const [booked, setBooked] = useState<Set<string>>(new Set(['4-21', '4-22']))
+  
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false)
+  const [activeReceiptData, setActiveReceiptData] = useState<ReceiptData | null>(null)
+  const [modalQrDataUrl, setModalQrDataUrl] = useState<string | null>(null)
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false)
 
-  // Session Calculator States
-  const [batterySize, setBatterySize] = useState(40) // kWh
-  const [chargeAmount, setChargeAmount] = useState(60) // % (e.g. 20% to 80%)
-  const [chargerPower, setChargerPower] = useState(50) // kW (DC Fast)
-
-  // Session Calculator calculations
   const energyRequiredKwh = (batterySize * chargeAmount) / 100
-  const estimatedHours = Number((energyRequiredKwh / chargerPower).toFixed(2))
-  const estimatedCostPeak = energyRequiredKwh * 18
+  const estimatedHours = Number((energyRequiredKwh / chargerPower).toFixed(1))
   const estimatedCostNormal = energyRequiredKwh * 15
   const estimatedCostOffPeak = energyRequiredKwh * 12
+  const estimatedCostPeak = energyRequiredKwh * 18
   const maxSavings = estimatedCostPeak - estimatedCostOffPeak
   const peakGridReliefKw = chargerPower
-  const sessionCarbonSavedKg = energyRequiredKwh * 0.37 // 0.37 kg saved per kWh by shifting to wind/solar
-  
+  const sessionCarbonSavedKg = energyRequiredKwh * 0.37
 
   function toggleBook(key: string) {
     setBooked(prev => {
@@ -85,218 +114,256 @@ export default function SlotBooking() {
   const baseCost = bookedSlots.length * 15
   const totalSavings = baseCost - totalCost
   
-  // Grid relief contribution: charging during off-peak shifts load away from the grid peak
-  const peakSlotsBookedCount = bookedSlots.filter(key => {
-    const [d, h] = key.split('-').map(Number)
-    return getSlotStatus(h, d).status === 'premium'
-  }).length
-
   const offPeakSlotsBookedCount = bookedSlots.filter(key => {
     const [d, h] = key.split('-').map(Number)
     return getSlotStatus(h, d).status === 'discount'
   }).length
 
+  const handleVehicleSelect = (v: typeof POPULAR_VEHICLES[0]) => {
+    setSelectedVehicle(v)
+    setBatterySize(v.battery)
+    setChargerPower(v.maxKw >= 50 ? 50 : 7.4)
+  }
+
+  const handleConfirmAndGenerateReceipt = () => {
+    const pinObj = pincodes.find(p => p.id === selectedStation.pincodeId)
+    const bookingId = `BK-IND-${Math.floor(1000 + Math.random() * 9000)}`
+    const otp = `${Math.floor(1000 + Math.random() * 9000)}`
+
+    const isOffPeak = offPeakSlotsBookedCount > 0
+    const discountPct = isOffPeak ? 20 : 0
+    const baseRate = 15
+    const netEnergyCost = totalCost > 0 ? totalCost * (energyRequiredKwh / 10) : estimatedCostOffPeak
+    const gstInr = netEnergyCost * 0.18
+    const grandTotalInr = netEnergyCost + gstInr
+
+    const receipt: ReceiptData = {
+      invoiceType: 'SLOT_BOOKING',
+      bookingId,
+      invoiceNo: `MPPKVVCL/SLOT/2026/${bookingId}`,
+      userName: user?.name || 'Palash Sharma',
+      userEmail: user?.email || 'palash.sharma@example.com',
+      userId: user?.id || 'USR-MP09-8821',
+      userPhone: '+91 98260 41189',
+      vehicleModel: selectedVehicle.name,
+      vehicleRegNo: 'MP 09 CZ 4482',
+      batterySizeKwh: batterySize,
+      chargerSpeedKw: chargerPower,
+      portType: selectedVehicle.port,
+      bayNumber: 'Bay #03 (150kW Ultra-Fast CCS-2)',
+      chargeRequirementPct: chargeAmount,
+      stationName: selectedStation.name,
+      stationOperator: selectedStation.operator,
+      stationArea: pinObj?.area || 'Indore Urban',
+      stationPincode: pinObj?.pincode || '452001',
+      date: 'Today, 28 Aug 2026',
+      timeSlot: bookedSlots.length > 0 ? `${bookedSlots.map(s => `${s.split('-')[1]}:00`).join(', ')}` : '21:30 - 22:30 (Off-Peak)',
+      energyKwh: energyRequiredKwh,
+      baseRatePerKwh: baseRate,
+      discountPct,
+      discountLabel: discountPct > 0 ? '🌙 Off-Peak Night Incentive (-20%)' : 'Standard Feeder Tariff',
+      totalAmountInr: netEnergyCost,
+      gstInr,
+      grandTotalInr,
+      paymentMode: 'ChargeSense FastPay / Instant UPI Escrow',
+      transactionRef: `RES-${bookingId}-MPPKVVCL-GATEWAY`,
+      otp,
+      carbonSavedKg: sessionCarbonSavedKg,
+      gridPeakReliefKw: peakGridReliefKw
+    }
+
+    setActiveReceiptData(receipt)
+    setIsReceiptModalOpen(true)
+
+    const qrPayload = JSON.stringify({
+      authority: 'MPPKVVCL-INDORE-DISCOM',
+      service: 'ChargeSense-AI-SmartGrid',
+      docType: 'TAX_INVOICE_AND_EV_PASS',
+      invoiceNo: `MPPKVVCL/EV/2026/${bookingId}`,
+      bookingId,
+      driver: { id: user?.id || 'usr_driver_01', name: user?.name || 'Palash Sharma', email: user?.email || 'palash.sharma@example.com' },
+      vehicle: { model: selectedVehicle.name, pack: `${batterySize} kWh`, connector: selectedVehicle.port, target: `+${chargeAmount}% SoC` },
+      station: { name: selectedStation.name, operator: selectedStation.operator, pincode: pinObj?.pincode || '452001', bay: 'Bay #03 (150kW FastCharge)' },
+      slot: { date: 'Today, 28 Aug 2026', time: bookedSlots.length > 0 ? `${bookedSlots.map(s => `${s.split('-')[1]}:00`).join(', ')}` : '21:30 - 22:30 (Off-Peak)', otp },
+      billing: { grandTotal: `INR ${grandTotalInr.toFixed(2)}`, hsnSacCode: '998714' },
+      digitalSignature: `SHA256:MPPKVVCL${bookingId}VERIFIED`,
+      issuedAt: new Date().toISOString(),
+    })
+
+    QRCode.toDataURL(qrPayload, {
+      errorCorrectionLevel: 'H',
+      margin: 1,
+      width: 280,
+      color: { dark: '#064e3b', light: '#ffffff' }
+    }).then(url => setModalQrDataUrl(url)).catch(err => console.error(err))
+  }
+
+  const handleDownloadPdf = async () => {
+    if (!activeReceiptData) return
+    setIsDownloadingPdf(true)
+    try {
+      await downloadBookingReceiptPdf(activeReceiptData)
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setIsDownloadingPdf(false)
+    }
+  }
+
   const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } }
-  const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } }
+  const item = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0 } }
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 bg-white text-slate-900 pb-16">
+      
       {/* Header */}
-      <motion.div variants={item} className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-dark-600/40 pb-5">
+      <motion.div variants={item} className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-6">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-            <Calendar className="text-brand" /> Smart Slot Booking & Demand Response
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold uppercase tracking-wider">
+              MPPKVVCL Green Demand Response
+            </span>
+          </div>
+          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight font-space flex items-center gap-2">
+            <Calendar className="text-emerald-600" /> Smart Slot Booking & Tax Invoices
           </h1>
-          <p className="text-slate-400 mt-1">
-            Grid-incentivized pricing schedules to smooth peak transformer load and reward off-peak charging.
+          <p className="text-slate-600 text-sm mt-1 max-w-2xl">
+            Configure vehicle battery specifications, reserve guaranteed charging slots in Indore, and generate downloadable official PDF receipts with digital QR passes.
           </p>
         </div>
         
-        <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 text-xs text-amber-400 max-w-sm flex gap-2">
-          <AlertCircle className="shrink-0" size={16} />
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900 max-w-sm flex gap-2.5 shadow-sm">
+          <AlertCircle className="shrink-0 text-amber-600 mt-0.5" size={16} />
           <span>
-            <strong>MPPKVVCL TOU Protocol:</strong> Peak pricing (+15% surge) is active Mon-Fri from 6:00 PM to 10:00 PM. Book off-peak to save money.
+            <strong>MPPKVVCL TOU Protocol:</strong> Peak surge (+15%) active 6:00 PM – 10:00 PM. Off-peak window (11:00 PM – 6:00 AM) gives <strong>20% discount</strong>.
           </span>
+        </div>
+      </motion.div>
+
+      {/* Vehicle Configuration Selector Card */}
+      <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-slate-50 border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2.5 bg-emerald-100 text-emerald-700 rounded-2xl">
+              <Car size={20} />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Vehicle Configuration & Battery Specs</h3>
+              <p className="text-xs text-slate-500">Select your EV to automatically configure battery capacity and connector compatibility</p>
+            </div>
+          </div>
+          <span className="text-xs font-mono text-slate-600 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-sm">
+            Selected: <strong className="text-emerald-700 font-bold">{selectedVehicle.name}</strong>
+          </span>
+        </div>
+
+        {/* Vehicle Preset Chips */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 pt-2">
+          {POPULAR_VEHICLES.map(v => {
+            const isSel = selectedVehicle.name === v.name
+            return (
+              <button
+                key={v.name}
+                type="button"
+                onClick={() => handleVehicleSelect(v)}
+                className={`p-3 rounded-2xl border text-left transition-all ${
+                  isSel 
+                    ? 'bg-emerald-50 border-emerald-500 text-slate-900 shadow-sm ring-1 ring-emerald-500' 
+                    : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-100/50 shadow-sm'
+                }`}
+              >
+                <div className="text-xs font-bold truncate">{v.name}</div>
+                <div className="text-[11px] text-slate-500 font-medium mt-0.5">{v.battery} kWh</div>
+              </button>
+            )
+          })}
         </div>
       </motion.div>
 
       {/* Overview Cards */}
       <motion.div variants={container} className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Selected Station Hub', value: selectedStation.name.substring(0, 18), icon: Zap, color: 'text-brand', desc: `${selectedStation.portCount} Active Ports` },
-          { label: 'Booked Time Slots', value: `${booked.size} slots`, icon: Calendar, color: 'text-blue-400', desc: `${(booked.size * 0.5).toFixed(1)} hrs charging duration` },
-          { label: 'Estimated Total Cost', value: `₹${totalCost}`, icon: IndianRupee, color: 'text-amber-400', desc: `Standard Cost: ₹${baseCost}` },
-          { label: 'Off-Peak Rebates Saved', value: totalSavings >= 0 ? `₹${totalSavings}` : `−₹${Math.abs(totalSavings)}`, icon: Clock, color: totalSavings >= 0 ? 'text-brand' : 'text-red-400', desc: 'Saves money & shifts grid load' },
+          { label: 'Selected Station Hub', value: selectedStation.name.substring(0, 18), color: 'text-emerald-700', desc: `${selectedStation.portCount} Active Ports` },
+          { label: 'Booked Time Slots', value: `${booked.size} slots`, color: 'text-blue-600', desc: `${(booked.size * 0.5).toFixed(1)} hrs charging duration` },
+          { label: 'Estimated Total Cost', value: `₹${totalCost}`, color: 'text-slate-900', desc: `Standard Cost: ₹${baseCost}` },
+          { label: 'Off-Peak Rebates Saved', value: totalSavings >= 0 ? `₹${totalSavings}` : `−₹${Math.abs(totalSavings)}`, color: totalSavings >= 0 ? 'text-emerald-700' : 'text-red-600', desc: 'Saves money & shifts grid load' },
         ].map(m => (
-          <motion.div key={m.label} variants={item} className="glass-card rounded-xl p-4">
-            <div className="text-xs text-slate-400 mb-1">{m.label}</div>
-            <div className={`text-xl font-bold ${m.color} mb-1`}>{m.value}</div>
-            <div className="text-[10px] text-slate-500">{m.desc}</div>
+          <motion.div key={m.label} variants={item} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
+            <div className="text-xs font-bold text-slate-500 mb-1">{m.label}</div>
+            <div className={`text-2xl font-extrabold ${m.color} mb-1 font-space`}>{m.value}</div>
+            <div className="text-[11px] text-slate-500 font-medium">{m.desc}</div>
           </motion.div>
         ))}
       </motion.div>
 
-      {/* Grid Tariff Rules Guide Panel */}
-      <motion.div variants={item} className="glass-panel border-brand/20 bg-gradient-to-r from-dark-800 to-brand/5 rounded-xl p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 border-b border-dark-600/40 pb-3">
-          <h3 className="text-sm font-semibold text-white flex items-center gap-1.5">
-            <Info size={16} className="text-brand" /> MPPKVVCL Dynamic Demand Response & Tariff Policy Guide
-          </h3>
-          <div className="flex flex-wrap gap-1 bg-dark-900/60 p-1 rounded-lg border border-dark-600/50">
-            {[
-              { id: 'tou', label: 'Time-of-Use Rates' },
-              { id: 'coincidence', label: 'Peak Coincidence' },
-              { id: 'vpp', label: 'Demand Response & VPP' }
-            ].map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTariffSection(tab.id as any)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all ${
-                  activeTariffSection === tab.id
-                    ? 'bg-brand text-dark-900 shadow-sm'
-                    : 'text-slate-400 hover:text-white hover:bg-dark-700/50'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="min-h-[140px] text-xs">
-          {activeTariffSection === 'tou' && (
-            <div className="space-y-4 animate-fadeIn">
-              <p className="text-slate-300 leading-relaxed">
-                Time-of-Use (TOU) rates vary based on real-time grid load. Dynamic pricing motivative CPOs and individual drivers to shift heavy charging sessions from critical evening peaks to off-peak or high solar injection windows.
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="p-3 bg-dark-900/40 rounded-lg border border-red-500/20">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-semibold text-red-400">Peak Surge Rate</span>
-                    <span className="text-xs font-bold text-red-400">₹18 / kWh</span>
-                  </div>
-                  <span className="text-[10px] text-slate-500 block mb-2">Hours: 6:00 PM – 10:00 PM</span>
-                  <p className="text-[10px] text-slate-400">Disk stress surcharge applied. Designed to suppress concurrent domestic and EV load.</p>
-                </div>
-
-                <div className="p-3 bg-dark-900/40 rounded-lg border border-blue-500/20">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-semibold text-blue-400">Standard Rate</span>
-                    <span className="text-xs font-bold text-blue-400">₹15 / kWh</span>
-                  </div>
-                  <span className="text-[10px] text-slate-500 block mb-2">Hours: 6:00 AM – 5:00 PM</span>
-                  <p className="text-[10px] text-slate-400">Standard tariff. Solar synergy rebates apply during maximum sunlight generation hours.</p>
-                </div>
-
-                <div className="p-3 bg-dark-900/40 rounded-lg border border-brand/20">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-semibold text-brand">Off-Peak Discount</span>
-                    <span className="text-xs font-bold text-brand">₹12 / kWh (−20%)</span>
-                  </div>
-                  <span className="text-[10px] text-slate-500 block mb-2">Hours: 11:00 PM – 5:00 AM</span>
-                  <p className="text-[10px] text-slate-400">Grid stress relief credit. MPPKVVCL rewards night charging to absorb excess baseload power.</p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTariffSection === 'coincidence' && (
-            <div className="space-y-2.5 animate-fadeIn">
-              <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
-                📈 Peak Load Coincidence & Substation Stress
-              </h4>
-              <p className="text-slate-300 leading-relaxed">
-                Coincidence factor refers to the probability that individual electricity consumers will turn on their loads at the same time. The sharpest grid spikes happen during the evening (6:00 PM - 10:00 PM) when households run air conditioners, geysers, and appliances concurrently.
-              </p>
-              <p className="text-slate-400 leading-relaxed">
-                Adding heavy EV fleet loads during this window increases peak coincidence, which leads to voltage drops, power factor degradation, and potential local transformer failure. Shifting just <strong>15% of EV loads</strong> outside this peak avoids expensive physical grid reinforcement.
-              </p>
-            </div>
-          )}
-
-          {activeTariffSection === 'vpp' && (
-            <div className="space-y-2.5 animate-fadeIn">
-              <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
-                🔋 Decentralized Demand Response & Virtual Power Plants (VPP)
-              </h4>
-              <p className="text-slate-300 leading-relaxed">
-                Demand Response allows grid operators to request consumers reduce their power draw during peak stress in exchange for financial rewards. Under a <strong>Virtual Power Plant (VPP)</strong> structure, millions of parked EVs act as a distributed battery system.
-              </p>
-              <p className="text-slate-400 leading-relaxed">
-                By booking slots using ChargeSense, CPOs and fleet owners participate in V2G (Vehicle-to-Grid) load shifting. During critical spikes, the scheduling system can briefly throttle DC charger power or feed electricity back from EVs to the grid, earning operators significant rebates.
-              </p>
-            </div>
-          )}
-        </div>
-      </motion.div>
-
-      {/* Main Grid: Scheduler & EV Session Optimizer */}
+      {/* Main Grid: Left Interactive Calendar + Right Simulator */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
-        {/* Scheduler Grid (Left 2 columns) */}
-        <motion.div variants={item} className="lg:col-span-2 glass-panel rounded-xl p-6 space-y-6">
+        {/* Slot Grid (2 cols) */}
+        <motion.div variants={item} className="lg:col-span-2 rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-semibold text-white">Interactive Week Grid Scheduler</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Click cells to reserve charging ports and build your load-shifting profile</p>
+              <h2 className="font-bold text-slate-900 text-base">Weekly 24h Time-of-Use Booking Matrix</h2>
+              <p className="text-slate-500 text-xs mt-0.5">Click cells to reserve charging slots across Indore stations</p>
             </div>
-            <select 
-              value={selectedStation.id} 
-              onChange={e => setSelectedStation(stations.find(s => s.id === e.target.value)!)} 
-              className="px-3 py-1.5 bg-dark-900 border border-dark-600 rounded-lg text-sm text-white focus:outline-none focus:border-brand w-64"
+            
+            <select
+              value={selectedStation.id}
+              onChange={e => setSelectedStation(stations.find(s => s.id === e.target.value) || stations[0])}
+              className="px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-500 font-bold shadow-sm"
             >
-              {stations.map(s => <option key={s.id} value={s.id}>{s.name} ({s.operator})</option>)}
+              {stations.map(s => (
+                <option key={s.id} value={s.id}>{s.name} ({s.portCount} Ports)</option>
+              ))}
             </select>
           </div>
 
-          <div className="flex flex-wrap gap-4 text-xs bg-dark-900/40 p-3 rounded-lg border border-dark-600/30">
-            <span className="flex items-center gap-1.5 text-slate-300">
-              <span className="w-3.5 h-3.5 rounded bg-brand/10 border border-brand/30"></span> 
-              Off-Peak (₹12/kWh)
-            </span>
-            <span className="flex items-center gap-1.5 text-slate-300">
-              <span className="w-3.5 h-3.5 rounded bg-blue-500/10 border border-blue-500/30"></span> 
-              Normal (₹15/kWh)
-            </span>
-            <span className="flex items-center gap-1.5 text-slate-300">
-              <span className="w-3.5 h-3.5 rounded bg-red-500/10 border border-red-500/30"></span> 
-              Peak Surge (₹18/kWh)
-            </span>
-            <span className="flex items-center gap-1.5 text-slate-300">
-              <span className="w-3.5 h-3.5 rounded bg-brand border border-white"></span> 
-              Your Booked Slots
-            </span>
+          {/* Color Legend */}
+          <div className="flex flex-wrap gap-3 text-xs p-3.5 bg-slate-50 rounded-2xl border border-slate-200 font-medium">
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> ☀️ Solar Surplus ₹10/kWh (11am–3pm)</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-600" /> 🌙 Off-Peak ₹12/kWh (midnight–6am)</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> Standard ₹15/kWh</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-600" /> 🔴 Peak Stress ₹18/kWh (7pm–11pm)</span>
           </div>
 
+          {/* Interactive Slot Table */}
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full text-xs text-center border-collapse">
               <thead>
                 <tr>
-                  <th className="py-2 px-1 text-slate-500 text-left w-12">Day</th>
-                  {HOURS.map(h => <th key={h} className="py-2 px-0.5 text-slate-500 text-center w-10 font-mono">{h.toString().padStart(2, '0')}</th>)}
+                  <th className="py-2 px-2 text-slate-500 text-[10px] text-left">Day</th>
+                  {HOURS.map(h => (
+                    <th key={h} className="py-2 px-1 text-slate-400 text-[9px] font-mono">{h}:00</th>
+                  ))}
                 </tr>
               </thead>
-              <tbody>
-                {DAYS.map((day, di) => (
-                  <tr key={day} className="hover:bg-dark-700/10">
-                    <td className="py-1.5 px-1 text-slate-400 font-semibold">{day}</td>
+              <tbody className="divide-y divide-slate-100">
+                {DAYS.map((d, dIdx) => (
+                  <tr key={d}>
+                    <td className="py-2 px-2 text-left font-bold text-slate-700 text-xs">{d}</td>
                     {HOURS.map(h => {
-                      const slot = getSlotStatus(h, di)
-                      const key = `${di}-${h}`
+                      const key = `${dIdx}-${h}`
+                      const status = getSlotStatus(h, dIdx)
                       const isBooked = booked.has(key)
+
                       return (
-                        <td key={h} className="py-1 px-0.5">
+                        <td key={h} className="p-0.5">
                           <button
                             onClick={() => toggleBook(key)}
-                            title={`${day} @ ${h}:00 - Rate: ₹${slot.price}/kWh (${slot.label})`}
-                            className="w-full h-8 rounded text-[9px] font-mono font-semibold transition-all border flex items-center justify-center relative overflow-hidden"
-                            style={{
-                              backgroundColor: isBooked ? '#10b981' : slot.color + '0c',
-                              borderColor: isBooked ? '#10b981' : slot.color + '25',
-                              color: isBooked ? '#0f172a' : slot.color,
-                            }}
+                            title={`${d} ${h}:00 - ${status.label} (₹${status.price}/kWh)`}
+                            className={`w-full h-7 rounded transition-all text-[9px] font-mono font-bold flex items-center justify-center ${
+                              isBooked 
+                                ? 'bg-emerald-600 text-white shadow-sm ring-1 ring-emerald-700' 
+                                : status.status === 'solar'
+                                ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200'
+                                : status.status === 'discount' 
+                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' 
+                                : status.status === 'premium' 
+                                ? 'bg-red-50 text-red-700 hover:bg-red-100' 
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
                           >
-                            <span>₹{slot.price}</span>
+                            {isBooked ? '✓' : `₹${status.price}`}
                           </button>
                         </td>
                       )
@@ -307,45 +374,28 @@ export default function SlotBooking() {
             </table>
           </div>
 
-          {/* Bookings Actions */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-dark-600/40">
-            <div className="text-xs text-slate-400 text-center sm:text-left">
-              Selected: <strong className="text-white">{booked.size} slots</strong>. Shifting <strong className="text-brand">{offPeakSlotsBookedCount}</strong> slots to Off-Peak helps stabilize MPPKVVCL local feeders.
+          {/* Action Row */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100">
+            <div className="text-xs text-slate-600">
+              Selected: <strong className="text-slate-900">{booked.size} slots</strong>. Shifting <strong className="text-emerald-700">{offPeakSlotsBookedCount}</strong> slots to Off-Peak saves costs and relieves Indore feeders.
             </div>
+            
             <button
-              onClick={() => {
-                if (booked.size > 0) {
-                  setShowSuccess(true)
-                  setTimeout(() => setShowSuccess(false), 5000)
-                }
-              }}
+              onClick={handleConfirmAndGenerateReceipt}
               disabled={booked.size === 0}
-              className="px-6 py-2.5 bg-brand text-dark-900 font-bold rounded-lg hover:bg-brand-light disabled:bg-brand/40 disabled:text-dark-900/60 transition-all flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.2)]"
+              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-sm flex items-center gap-2 disabled:opacity-50"
             >
-              <CheckCircle size={16} /> Confirm Scheduled Booking
+              <FileText size={15} /> Confirm & Generate PDF Receipt
             </button>
           </div>
-
-          {showSuccess && (
-            <motion.div 
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-brand/10 border border-brand/30 rounded-lg p-4 flex items-center gap-3 text-brand text-xs"
-            >
-              <Award size={24} className="shrink-0 animate-bounce" />
-              <div>
-                <strong>Grid Hero Reservation Generated!</strong> Scheduled charging sequence compiled and pushed to substation control unit. You saved <strong>₹{totalSavings}</strong> off base rate, and shifted load away from peak transformer stress.
-              </div>
-            </motion.div>
-          )}
         </motion.div>
 
-        {/* EV Charge Cost Simulator (Right column) */}
-        <motion.div variants={item} className="glass-panel rounded-xl p-6 space-y-6 flex flex-col justify-between">
+        {/* Right Hand: Session Calculator & Optimizer */}
+        <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-slate-50 border border-slate-200 shadow-sm space-y-5 flex flex-col justify-between">
           <div className="space-y-4">
             <div>
-              <h2 className="font-semibold text-white flex items-center gap-1.5">
-                <Sparkles size={18} className="text-brand animate-pulse" /> Session Cost & Savings Optimizer
+              <h2 className="font-bold text-slate-900 text-base flex items-center gap-1.5">
+                <Sparkles size={18} className="text-emerald-600" /> Session Cost Optimizer
               </h2>
               <p className="text-slate-500 text-xs mt-0.5">Calculate costs based on vehicle and speed constraints</p>
             </div>
@@ -353,137 +403,339 @@ export default function SlotBooking() {
             {/* Inputs */}
             <div className="space-y-3">
               <div>
-                <div className="flex justify-between items-center mb-1">
-                  <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">EV Battery Size (kWh)</label>
-                  <span className="text-xs font-bold text-brand">{batterySize} kWh</span>
+                <div className="flex justify-between items-center mb-1 text-xs font-bold">
+                  <label className="text-slate-700 uppercase tracking-wider text-[10px]">Battery Size (kWh)</label>
+                  <span className="text-emerald-700">{batterySize} kWh</span>
                 </div>
                 <input 
                   type="range" min={15} max={100} step={5} value={batterySize} 
                   onChange={e => setBatterySize(Number(e.target.value))} 
-                  className="w-full h-1.5 bg-dark-700 rounded-lg appearance-none cursor-pointer accent-brand"
+                  className="w-full accent-emerald-600 cursor-pointer"
                 />
-                <div className="flex justify-between text-[9px] text-slate-600">
-                  <span>15kWh (3W)</span>
-                  <span>40kWh (Nexon)</span>
-                  <span>100kWh (Premium)</span>
-                </div>
               </div>
 
               <div>
-                <div className="flex justify-between items-center mb-1">
-                  <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Charge Requirement (%)</label>
-                  <span className="text-xs font-bold text-brand">+{chargeAmount}% (SoC delta)</span>
+                <div className="flex justify-between items-center mb-1 text-xs font-bold">
+                  <label className="text-slate-700 uppercase tracking-wider text-[10px]">Charging Target (%)</label>
+                  <span className="text-emerald-700">+{chargeAmount}% (SoC)</span>
                 </div>
                 <input 
                   type="range" min={20} max={90} step={5} value={chargeAmount} 
                   onChange={e => setChargeAmount(Number(e.target.value))} 
-                  className="w-full h-1.5 bg-dark-700 rounded-lg appearance-none cursor-pointer accent-brand"
+                  className="w-full accent-emerald-600 cursor-pointer"
                 />
-                <div className="flex justify-between text-[9px] text-slate-600">
-                  <span>+20% (Top up)</span>
-                  <span>+60% (Typical)</span>
-                  <span>+90% (Full session)</span>
-                </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Charger Type / Speed</label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <label className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Charger Speed</label>
+                <div className="grid grid-cols-3 gap-2">
                   {[
-                    { label: 'AC (7.4 kW)', value: 7.4, desc: 'Slow / Night' },
-                    { label: 'DC (25 kW)', value: 25.0, desc: 'Medium Fast' },
-                    { label: 'DC (50 kW)', value: 50.0, desc: 'Ultra Fast' }
+                    { label: 'AC (7.4 kW)', value: 7.4 },
+                    { label: 'DC (25 kW)', value: 25.0 },
+                    { label: 'DC (50 kW)', value: 50.0 }
                   ].map(c => (
                     <button
                       key={c.label}
                       type="button"
                       onClick={() => setChargerPower(c.value)}
-                      className={`p-2 rounded-lg border text-center transition-all ${
+                      className={`p-2 rounded-xl border text-center transition-all text-xs font-bold ${
                         chargerPower === c.value 
-                          ? 'bg-brand/10 border-brand text-brand font-bold' 
-                          : 'bg-dark-900/60 border-dark-600 text-slate-400 text-xs'
+                          ? 'bg-emerald-50 border-emerald-600 text-emerald-700 shadow-sm' 
+                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
                       }`}
                     >
-                      <div className="text-xs">{c.label}</div>
-                      <div className="text-[8px] opacity-75 mt-0.5">{c.desc}</div>
+                      {c.label}
                     </button>
                   ))}
                 </div>
               </div>
             </div>
 
-            {/* Simulated Session Readout */}
-            <div className="bg-dark-900/50 p-4 rounded-xl border border-dark-600/40 space-y-3 text-xs">
+            {/* Readout */}
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5 text-xs shadow-sm">
               <div className="flex justify-between">
-                <span className="text-slate-400">Total Energy Needed:</span>
-                <span className="font-semibold text-white">{energyRequiredKwh.toFixed(1)} kWh</span>
+                <span className="text-slate-500">Total Energy Needed:</span>
+                <span className="font-bold text-slate-900">{energyRequiredKwh.toFixed(1)} kWh</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Est. Charging Time:</span>
-                <span className="font-semibold text-white flex items-center gap-1"><Clock size={12} /> {estimatedHours} hours</span>
+                <span className="text-slate-500">Est. Charging Time:</span>
+                <span className="font-bold text-slate-900 flex items-center gap-1"><Clock size={12} /> {estimatedHours} hours</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">CO₂ Saved (Off-Peak):</span>
-                <span className="font-semibold text-emerald-400 flex items-center gap-1">{sessionCarbonSavedKg.toFixed(2)} kg</span>
+                <span className="text-slate-500">CO₂ Mitigated:</span>
+                <span className="font-bold text-emerald-700 flex items-center gap-1">{sessionCarbonSavedKg.toFixed(2)} kg</span>
               </div>
-              <div className="border-t border-dark-600/40 my-2 pt-2">
-                <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-2">Cost Comparison</span>
-                <div className="space-y-1">
-                  <div className="flex justify-between text-red-400">
-                    <span>Peak Charge Cost:</span>
-                    <span>₹{estimatedCostPeak.toFixed(0)}</span>
-                  </div>
-                  <div className="flex justify-between text-blue-400">
-                    <span>Standard Charge Cost:</span>
-                    <span>₹{estimatedCostNormal.toFixed(0)}</span>
-                  </div>
-                  <div className="flex justify-between text-brand">
-                    <span>Off-Peak Charge Cost:</span>
-                    <span>₹{estimatedCostOffPeak.toFixed(0)}</span>
-                  </div>
+              
+              <div className="border-t border-slate-100 pt-2 space-y-1">
+                <div className="flex justify-between text-red-600 font-semibold">
+                  <span>Peak Tariff:</span>
+                  <span>₹{estimatedCostPeak.toFixed(0)}</span>
+                </div>
+                <div className="flex justify-between text-emerald-700 font-extrabold">
+                  <span>Off-Peak Tariff (−20%):</span>
+                  <span>₹{estimatedCostOffPeak.toFixed(0)}</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Impact Banner */}
-          <div className="bg-brand/10 border border-brand/20 rounded-xl p-4 mt-4 space-y-3">
-            <h4 className="text-xs font-bold text-brand flex items-center gap-1">
-              <Award size={14} /> Optimization Rationale
+          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-1 text-xs">
+            <h4 className="font-bold text-emerald-800 flex items-center gap-1">
+              <Award size={14} /> Optimization Benefit
             </h4>
-            <div className="text-[11px] text-slate-300 leading-relaxed">
-              By shifting this session to the Night/Off-Peak window, you reduce your session cost by <strong>₹{maxSavings.toFixed(0)}</strong>, avoid <strong>{sessionCarbonSavedKg.toFixed(2)} kg</strong> of CO₂ emissions, and support the utility by shifting <strong>{peakGridReliefKw} kW</strong> of demand load off the evening peak curve.
-            </div>
-            <div className="flex items-center justify-between text-[10px] text-slate-400 border-t border-brand/10 pt-2">
-              <span>Grid Peak Relief contribution:</span>
-              <span className="font-bold text-brand">{peakGridReliefKw} kW</span>
-            </div>
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              Shifting to Off-Peak saves <strong>₹{maxSavings.toFixed(0)}</strong> and relieves <strong>{peakGridReliefKw} kW</strong> off evening grid peaks.
+            </p>
           </div>
-
         </motion.div>
+
       </div>
 
-      {/* Projected Grid Impact Summary */}
-      <motion.div variants={item} className="glass-panel rounded-xl p-5">
-        <h2 className="font-semibold text-white mb-3 text-sm">Target Demand-Response Impact Statistics</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs leading-relaxed">
-          <div className="space-y-1 border-r border-dark-600/30 pr-4">
-            <span className="font-bold text-brand text-lg block">30%</span>
-            <strong className="text-slate-300 block">Peak Load Mitigation</strong>
-            <p className="text-slate-400">Target reduction in concurrent charging loads on high-stress transformer feeders during domestic lighting peaks.</p>
+      {/* Solar ToD Dynamic Pricing Explainer */}
+      <motion.div variants={item} className="rounded-3xl overflow-hidden border border-slate-200 shadow-sm">
+        <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-emerald-50 border-b border-slate-200 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center shadow-md shadow-amber-200">
+              <span className="text-xl">☀️</span>
+            </div>
+            <div>
+              <div className="flex items-center gap-2 mb-0.5">
+                <h2 className="font-bold text-slate-900 text-base">Solar-Synergy Dynamic Tariff Engine</h2>
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold uppercase">MPPKVVCL Live</span>
+              </div>
+              <p className="text-xs text-slate-500">Real-time Time-of-Day pricing tied to rooftop solar surplus — zero equivalent on CharjKaro or ChargeRadar</p>
+            </div>
           </div>
-          <div className="space-y-1 border-r border-dark-600/30 pr-4">
-            <span className="font-bold text-blue-400 text-lg block">18%</span>
-            <strong className="text-slate-300 block">Average Monthly Savings</strong>
-            <p className="text-slate-400">For CPOs and individual fleet owners utilizing ChargeSense TOU automated slot scheduling.</p>
+          <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-xl font-bold flex items-center gap-2">
+            <Zap size={13} className="text-emerald-600" />
+            Save up to ₹{(energyRequiredKwh * (18 - 10)).toFixed(0)} on this session
           </div>
-          <div className="space-y-1">
-            <span className="font-bold text-purple-400 text-lg block">2.4 Tons</span>
-            <strong className="text-slate-300 block">CO₂ Reduced / Month</strong>
-            <p className="text-slate-400">By charging during maximum wind generation windows (11 PM - 5 AM) which avoids grid reliance on coal peaker stations.</p>
+        </div>
+
+        <div className="p-6 bg-white grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[
+            {
+              window: '11:00 AM – 3:00 PM',
+              label: 'Solar Surplus Hours',
+              rate: '₹10.00/kWh',
+              badge: '☀️ Green Discount −33%',
+              badgeColor: 'bg-amber-50 text-amber-800 border-amber-300',
+              cardColor: 'border-amber-200 bg-amber-50/30',
+              icon: '🌞',
+              desc: 'Rooftop PV generation peaks. MPPKVVCL passes solar surplus directly to EV drivers.',
+              savings: `Save ₹${(energyRequiredKwh * (15 - 10)).toFixed(0)} vs standard`,
+            },
+            {
+              window: '11:00 PM – 6:00 AM',
+              label: 'Off-Peak Night Window',
+              rate: '₹12.00/kWh',
+              badge: '🌙 Off-Peak Rebate −20%',
+              badgeColor: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+              cardColor: 'border-emerald-200 bg-emerald-50/30',
+              icon: '🌙',
+              desc: 'Wind generation surplus and minimal domestic load. Best for overnight charging.',
+              savings: `Save ₹${(energyRequiredKwh * (15 - 12)).toFixed(0)} vs standard`,
+            },
+            {
+              window: '7:00 PM – 11:00 PM',
+              label: 'Grid Stress Peak Hours',
+              rate: '₹18.00/kWh',
+              badge: '🔴 Peak Surge +20%',
+              badgeColor: 'bg-red-50 text-red-800 border-red-300',
+              cardColor: 'border-red-200 bg-red-50/20',
+              icon: '⚡',
+              desc: 'High domestic + industrial load. Deferring charging earns Peak Relief Rebate.',
+              savings: `Extra cost: ₹${(energyRequiredKwh * (18 - 15)).toFixed(0)} vs standard`,
+            },
+          ].map((t) => (
+            <div key={t.window} className={`rounded-2xl border p-5 space-y-3 ${t.cardColor}`}>
+              <div className="text-2xl">{t.icon}</div>
+              <div>
+                <div className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-bold mb-2 ${t.badgeColor}`}>{t.badge}</div>
+                <div className="text-sm font-bold text-slate-900">{t.label}</div>
+                <div className="text-[11px] text-slate-500 font-mono mt-0.5">{t.window}</div>
+              </div>
+              <div className="text-xl font-extrabold text-slate-900 font-space">{t.rate}</div>
+              <p className="text-[11px] text-slate-600 leading-relaxed">{t.desc}</p>
+              <div className="text-[10px] font-bold text-slate-500 border-t border-slate-200 pt-2">{t.savings}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="px-6 pb-6 bg-white">
+          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="text-xs text-slate-600 space-y-1">
+              <div className="font-bold text-slate-900 text-sm">💡 ChargeSense AI Recommendation for Your Session</div>
+              <div>Battery: <strong>{batterySize} kWh</strong> × <strong>+{chargeAmount}%</strong> = <strong>{energyRequiredKwh.toFixed(1)} kWh</strong> needed</div>
+              <div>Best window: <strong className="text-amber-700">☀️ 11 AM–3 PM Solar</strong> → Total: <strong className="text-emerald-700">₹{(energyRequiredKwh * 10).toFixed(0)}</strong> (saves ₹{(energyRequiredKwh * 8).toFixed(0)} vs peak hours)</div>
+            </div>
+            <div className="text-center">
+              <div className="text-xs text-slate-500 font-medium">CO₂ Offset</div>
+              <div className="text-2xl font-extrabold text-emerald-600 font-space">{sessionCarbonSavedKg.toFixed(1)} kg</div>
+              <div className="text-[10px] text-slate-400">equivalent CO₂ avoided</div>
+            </div>
           </div>
         </div>
       </motion.div>
+
+      {/* Official Booking Receipt & Tax Invoice Modal */}
+      <AnimatePresence>
+        {isReceiptModalOpen && activeReceiptData && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0, y: 15 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0, y: 15 }}
+              className="w-full max-w-2xl bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+            >
+              {/* Modal Header */}
+              <div className="p-6 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-emerald-100 text-emerald-700 rounded-2xl">
+                    <CheckCircle2 size={22} />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
+                      Official Booking Receipt & Tax Invoice
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold">
+                        VERIFIED
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-500">Issued by MPPKVVCL Smart EV Infrastructure Hub, Indore</p>
+                  </div>
+                </div>
+                
+                <button
+                  onClick={() => setIsReceiptModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-600 p-2 rounded-xl hover:bg-slate-100 transition-colors"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-6 overflow-y-auto space-y-5 text-xs">
+                
+                {/* Booking ID & Fast-Entry Banner with QR Pass */}
+                <div className="p-5 bg-emerald-50/60 rounded-3xl border border-emerald-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div className="space-y-1.5 text-left w-full sm:w-auto">
+                    <span className="text-[10px] text-emerald-700 uppercase font-bold tracking-wider flex items-center gap-1">
+                      <Sparkles size={11} /> MPPKVVCL Verified Booking
+                    </span>
+                    <div className="text-xl font-extrabold text-slate-900 font-mono">{activeReceiptData.bookingId}</div>
+                    <div className="text-slate-600 text-xs">{activeReceiptData.stationName}</div>
+                    <div className="text-emerald-700 font-bold text-xs">{activeReceiptData.timeSlot} • {activeReceiptData.date}</div>
+                  </div>
+
+                  {modalQrDataUrl && (
+                    <div className="p-3 bg-white rounded-2xl flex flex-col items-center justify-center gap-1.5 shadow-md border border-slate-200 shrink-0">
+                      <img 
+                        src={modalQrDataUrl} 
+                        alt="Scannable QR Pass" 
+                        className="w-28 h-28 rounded-lg"
+                      />
+                      <span className="text-[10px] text-slate-900 font-bold font-mono">OTP: {activeReceiptData.otp}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Identity & Vehicle Config Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  
+                  {/* Driver Identity */}
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">
+                      Driver Identity Details
+                    </span>
+                    <div className="space-y-1 text-slate-700">
+                      <div>Name: <strong className="text-slate-900">{activeReceiptData.userName}</strong></div>
+                      <div>Email: <span className="text-slate-500">{activeReceiptData.userEmail}</span></div>
+                      <div>Driver ID: <span className="text-slate-500 font-mono">{activeReceiptData.userId}</span></div>
+                    </div>
+                  </div>
+
+                  {/* Vehicle Configuration */}
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">
+                      Vehicle & Charger Specs
+                    </span>
+                    <div className="space-y-1 text-slate-700">
+                      <div>Model: <strong className="text-slate-900">{activeReceiptData.vehicleModel}</strong></div>
+                      <div>Battery: <span className="text-slate-500">{activeReceiptData.batterySizeKwh} kWh</span></div>
+                      <div>Connector: <span className="text-emerald-700 font-bold">{activeReceiptData.portType}</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Station & Billing Details */}
+                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+                  <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">
+                    Station Location & Financial Invoice
+                  </span>
+                  
+                  <div className="grid grid-cols-2 gap-2 text-slate-700 pb-3 border-b border-slate-200 font-mono text-[11px]">
+                    <div>Station: <strong className="text-slate-900 block">{activeReceiptData.stationName}</strong></div>
+                    <div>Area / Pincode: <span className="text-slate-500 block">{activeReceiptData.stationArea} ({activeReceiptData.stationPincode})</span></div>
+                    <div>Date: <span className="text-slate-500 block">{activeReceiptData.date}</span></div>
+                    <div>Allocated Bay: <span className="text-emerald-700 block font-bold">Bay #03 (150kW FastCharge)</span></div>
+                  </div>
+
+                  <div className="space-y-1.5 pt-1 text-[11px]">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Energy Quota ({activeReceiptData.energyKwh.toFixed(1)} kWh):</span>
+                      <span className="text-slate-900 font-mono font-bold">₹{activeReceiptData.totalAmountInr.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-emerald-700">
+                      <span>MPPKVVCL TOU Rebate Discount:</span>
+                      <span className="font-bold font-mono">−20% Applied</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">GST (18%):</span>
+                      <span className="text-slate-900 font-mono font-bold">₹{activeReceiptData.gstInr.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm font-bold pt-2 border-t border-slate-200">
+                      <span className="text-slate-900">Total Amount Paid:</span>
+                      <span className="text-emerald-700 font-mono font-extrabold text-base">₹{activeReceiptData.grandTotalInr.toFixed(2)}</span>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Modal Footer Actions */}
+              <div className="p-5 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <Link
+                  to="/user/bookings"
+                  onClick={() => setIsReceiptModalOpen(false)}
+                  className="text-xs text-emerald-700 hover:underline flex items-center gap-1 font-bold"
+                >
+                  View My Passes & Bookings <ArrowRight size={13} />
+                </Link>
+
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <button
+                    onClick={() => setIsReceiptModalOpen(false)}
+                    className="px-4 py-2.5 bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl text-xs font-bold"
+                  >
+                    Close
+                  </button>
+
+                  <button
+                    onClick={handleDownloadPdf}
+                    disabled={isDownloadingPdf}
+                    className="flex-1 sm:flex-none px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-sm flex items-center justify-center gap-2"
+                  >
+                    <Download size={15} />
+                    {isDownloadingPdf ? 'Generating PDF Receipt...' : '📥 Download Official PDF Receipt'}
+                  </button>
+                </div>
+              </div>
+
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
     </motion.div>
   )
 }

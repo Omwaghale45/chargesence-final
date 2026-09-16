@@ -66,41 +66,47 @@ export default function PINNForecast() {
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
       <motion.div variants={item}>
-        <h1 className="text-2xl font-bold text-white">PINN Extreme Weather Forecasting</h1>
-        <p className="text-slate-400 mt-1">Physics-Informed Neural Networks embed Ohm's Law and power balance equations directly into deep learning models</p>
+        <div className="flex items-center gap-2 mb-1">
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+            Physics-Informed Deep Learning
+          </span>
+          <span className="text-xs text-slate-500 font-medium">MPPKVVCL Distribution Grid Regularization</span>
+        </div>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">PINN Extreme Weather Forecasting</h1>
+        <p className="text-slate-600 mt-1 text-sm">Physics-Informed Neural Networks embedding Ohm's Law and power balance equations directly into deep learning models for resilient demand prediction.</p>
       </motion.div>
 
       {/* Weather Scenario & Physics Slider Controls */}
-      <motion.div variants={item} className="glass-panel rounded-xl p-6 border border-dark-700/50">
+      <motion.div variants={item} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           {/* Scenario selector */}
           <div className="space-y-2">
-            <span className="text-xs text-slate-400 block font-semibold uppercase">1. Grid Weather Scenario</span>
+            <span className="text-xs text-slate-500 block font-bold uppercase tracking-wider">1. Grid Weather Scenario</span>
             <div className="flex flex-wrap gap-2">
               {(['normal', 'heatwave', 'monsoon'] as const).map(s => (
                 <button 
                   key={s} 
                   onClick={() => setScenario(s)} 
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
                     scenario === s 
-                      ? 'bg-brand/10 text-brand border-brand/30 shadow-lg' 
-                      : 'bg-dark-900 text-slate-400 border-dark-600 hover:border-slate-500'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300 shadow-sm' 
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  {s === 'heatwave' ? '🔥 Heatwave (+18% Load)' : s === 'monsoon' ? '🌧️ Monsoon (+9% Load)' : '☀️ Normal Load'}
+                  {s === 'heatwave' ? '🔥 Heatwave (+18% Load)' : s === 'monsoon' ? '🌧️ Monsoon (+9% Load)' : '☀️ Normal Conditions'}
                 </button>
               ))}
             </div>
           </div>
 
           {/* Lambda physics weight slider */}
-          <div className="flex-1 max-w-md bg-dark-900/60 p-4 rounded-xl border border-dark-600/50 flex items-center gap-6">
+          <div className="flex-1 max-w-md bg-slate-50 p-4 rounded-xl border border-slate-200 flex items-center gap-6">
             <div className="flex-1">
               <div className="flex justify-between items-center mb-1 text-xs">
-                <span className="text-slate-300 font-semibold flex items-center gap-1">
-                  <Sliders size={14} className="text-brand" /> Physics Loss Weight (λ)
+                <span className="text-slate-700 font-bold flex items-center gap-1">
+                  <Sliders size={14} className="text-emerald-600" /> Physics Loss Weight (λ)
                 </span>
-                <strong className="text-brand text-sm">{lambda.toFixed(2)}</strong>
+                <strong className="text-emerald-700 text-sm font-black">{lambda.toFixed(2)}</strong>
               </div>
               <input 
                 type="range" 
@@ -109,20 +115,20 @@ export default function PINNForecast() {
                 step="0.1" 
                 value={lambda} 
                 onChange={e => setLambda(Number(e.target.value))} 
-                className="w-full accent-brand cursor-pointer"
+                className="w-full accent-emerald-600 cursor-pointer"
               />
               <span className="text-[10px] text-slate-500 block mt-1">
-                λ=0.0 (Pure ML Model) &nbsp;|&nbsp; λ=1.0 (Strict Conservation Laws)
+                λ=0.0 (Pure Data Fit) &nbsp;|&nbsp; λ=1.0 (Strict Conservation Laws)
               </span>
             </div>
           </div>
         </div>
 
         {/* Dynamic Formula Display */}
-        <div className="mt-4 p-4 bg-dark-950 rounded-xl border border-dark-700/80 font-mono text-xs space-y-2">
-          <div className="text-slate-500 uppercase text-[10px] font-sans font-semibold">Active Mathematical Objective Function</div>
-          <div className="text-white break-all">
-            Loss = L_data + <span className="text-brand font-bold">{(lambda).toFixed(2)}</span> × L_physics
+        <div className="mt-4 p-4 bg-white rounded-xl border border-slate-200 font-mono text-xs space-y-2 shadow-xs">
+          <div className="text-slate-500 uppercase text-[10px] font-sans font-bold">Active Mathematical Objective Function</div>
+          <div className="text-slate-900 break-all font-semibold">
+            Loss = L_data + <span className="text-emerald-700 font-bold">{(lambda).toFixed(2)}</span> × L_physics
             &nbsp; &nbsp; where L_physics = || V - I·R ||² + || P_gen - (P_load + P_loss) ||²
           </div>
         </div>
@@ -130,83 +136,86 @@ export default function PINNForecast() {
 
       <motion.div variants={container} className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Standard DNN MAE', value: `${stdMAE} kW`, icon: FlaskConical, color: 'text-red-400', bg: 'bg-red-400/10' },
-          { label: 'PINN MAE (Physics)', value: `${pinnMAE} kW`, icon: FlaskConical, color: 'text-brand', bg: 'bg-brand/10' },
-          { label: 'Error Reduction', value: `−${improvement}%`, icon: TrendingDown, color: 'text-blue-400', bg: 'bg-blue-400/10' },
-          { label: 'Active Regularization', value: lambda === 0 ? 'Disabled' : lambda > 0.7 ? 'Strong Constraint' : 'Moderate Constraint', icon: Thermometer, color: 'text-amber-400', bg: 'bg-amber-400/10' },
+          { label: 'Standard DNN MAE', value: `${stdMAE} kW`, icon: FlaskConical, color: 'text-rose-700', bg: 'bg-rose-50 border-rose-200' },
+          { label: 'PINN MAE (Physics)', value: `${pinnMAE} kW`, icon: FlaskConical, color: 'text-emerald-700', bg: 'bg-emerald-50 border-emerald-200' },
+          { label: 'Error Reduction Gain', value: `−${improvement}%`, icon: TrendingDown, color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200' },
+          { label: 'Active Regularization', value: lambda === 0 ? 'Disabled' : lambda > 0.7 ? 'Strict Conservation' : 'Balanced Constraint', icon: Thermometer, color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200' },
         ].map(m => (
-          <motion.div key={m.label} variants={item} className="glass-card rounded-xl p-5 border border-dark-700/50">
-            <div className="flex items-center gap-3 mb-3"><div className={`p-2 rounded-lg ${m.bg} ${m.color}`}><m.icon size={18} /></div><span className="text-xs text-slate-400">{m.label}</span></div>
-            <div className={`text-2xl font-bold ${m.color}`}>{m.value}</div>
+          <motion.div key={m.label} variants={item} className={`bg-white rounded-2xl p-5 border ${m.bg} shadow-sm`}>
+            <div className="flex items-center gap-3 mb-2">
+              <div className={`p-2 rounded-xl bg-white border ${m.bg} ${m.color}`}><m.icon size={18} /></div>
+              <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{m.label}</span>
+            </div>
+            <div className="text-2xl font-black text-slate-900">{m.value}</div>
           </motion.div>
         ))}
       </motion.div>
 
       {/* PINN Model Block Diagram */}
-      <motion.div variants={item} className="glass-panel border-blue-500/10 bg-dark-900/30 rounded-xl p-6">
-        <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-          <Cpu size={16} className="text-blue-400" /> Interactive PINN Model Architecture
+      <motion.div variants={item} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <Cpu size={17} className="text-emerald-600" /> Interactive PINN Model Architecture
         </h3>
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs font-mono p-4 bg-dark-950 rounded-xl border border-dark-700/50">
-          <div className="flex flex-col items-center p-3 bg-dark-900 border border-dark-700 rounded-lg w-full md:w-auto">
-            <span className="text-[10px] text-slate-500">INPUT DATA</span>
-            <span className="text-white mt-1">Time, Temp, History</span>
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs font-mono p-4 bg-slate-50 rounded-xl border border-slate-200">
+          <div className="flex flex-col items-center p-3 bg-white border border-slate-200 rounded-xl w-full md:w-auto shadow-xs">
+            <span className="text-[10px] text-slate-500 uppercase font-sans font-bold">Input Features</span>
+            <span className="text-slate-900 mt-1 font-bold">Time, Temp, History</span>
           </div>
-          <ArrowRight className="text-slate-600 rotate-90 md:rotate-0" />
-          <div className="flex flex-col items-center p-3 bg-dark-900 border border-dark-700 rounded-lg w-full md:w-auto text-center">
-            <span className="text-[10px] text-slate-500">NEURAL NET (DNN)</span>
-            <span className="text-white mt-1">Learns Data Mappings</span>
-            <span className="text-[9px] text-red-400 mt-0.5">High Error under extreme load sags</span>
+          <ArrowRight className="text-slate-400 rotate-90 md:rotate-0" />
+          <div className="flex flex-col items-center p-3 bg-white border border-slate-200 rounded-xl w-full md:w-auto text-center shadow-xs">
+            <span className="text-[10px] text-slate-500 uppercase font-sans font-bold">Neural Net (DNN)</span>
+            <span className="text-slate-900 mt-1 font-bold">Learns Data Mappings</span>
+            <span className="text-[9px] text-rose-600 mt-0.5">High error under extreme load sags</span>
           </div>
-          <ArrowRight className="text-slate-600 rotate-90 md:rotate-0" />
-          <div className="flex flex-col items-center p-3 bg-dark-900 border border-brand/30 rounded-lg w-full md:w-auto text-center">
-            <span className="text-[10px] text-brand uppercase font-sans font-semibold">Physics Loss Penalty</span>
-            <span className="text-white mt-1">Enforces Kirchhoff & Ohm Laws</span>
-            <span className="text-[9px] text-brand mt-0.5">Penalizes non-physical predictions</span>
+          <ArrowRight className="text-slate-400 rotate-90 md:rotate-0" />
+          <div className="flex flex-col items-center p-3 bg-white border border-emerald-300 rounded-xl w-full md:w-auto text-center shadow-xs">
+            <span className="text-[10px] text-emerald-800 uppercase font-sans font-bold">Physics Loss Penalty</span>
+            <span className="text-slate-900 mt-1 font-bold">Kirchhoff & Ohm Enforcement</span>
+            <span className="text-[9px] text-emerald-700 mt-0.5">Penalizes non-physical predictions</span>
           </div>
-          <ArrowRight className="text-slate-600 rotate-90 md:rotate-0" />
-          <div className="flex flex-col items-center p-3 bg-dark-900 border border-blue-500/30 rounded-lg w-full md:w-auto">
-            <span className="text-[10px] text-blue-400">REGULARIZED FORECAST</span>
-            <span className="text-white mt-1 font-sans font-bold">Stable & Clean Predictions</span>
+          <ArrowRight className="text-slate-400 rotate-90 md:rotate-0" />
+          <div className="flex flex-col items-center p-3 bg-emerald-50 border border-emerald-200 rounded-xl w-full md:w-auto shadow-xs">
+            <span className="text-[10px] text-emerald-800 uppercase font-sans font-bold">Regularized Output</span>
+            <span className="text-emerald-900 mt-1 font-sans font-black">Grid-Compliant Forecast</span>
           </div>
         </div>
       </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Line Chart */}
-        <motion.div variants={item} className="glass-panel rounded-xl p-6">
-          <h2 className="font-semibold text-white mb-2">PINN vs Standard Forecast — 24h Timeline</h2>
-          <p className="text-xs text-slate-400 mb-6">Simulating demand forecasting during a {scenario === 'heatwave' ? 'Heatwave' : scenario === 'monsoon' ? 'Monsoon' : 'Normal day'}.</p>
+        <motion.div variants={item} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+          <h2 className="font-bold text-slate-900 text-base mb-1">PINN vs Standard Forecast — 24h Timeline</h2>
+          <p className="text-xs text-slate-500 mb-6">Simulating demand forecasting during a {scenario === 'heatwave' ? 'Heatwave' : scenario === 'monsoon' ? 'Monsoon' : 'Normal day'}.</p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-                <XAxis dataKey="hour" stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} tickFormatter={v => `${v} kW`} />
-                <Tooltip contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#f8fafc', borderRadius: '0.5rem' }} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="actual" name="Actual Load Profile" stroke="#f59e0b" strokeWidth={2.5} dot={false} />
-                <Line type="monotone" dataKey="pinn" name="PINN Forecast" stroke="#10b981" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="standard" name="Standard DNN" stroke="#ef4444" strokeWidth={1} dot={false} strokeDasharray="5 5" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="hour" stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} tickFormatter={v => `${v} kW`} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.75rem', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
+                <Legend wrapperStyle={{ fontSize: 12, paddingTop: '8px' }} />
+                <Line type="monotone" dataKey="actual" name="Actual Load Profile" stroke="#d97706" strokeWidth={2.5} dot={false} />
+                <Line type="monotone" dataKey="pinn" name="PINN Forecast" stroke="#059669" strokeWidth={2.5} dot={false} />
+                <Line type="monotone" dataKey="standard" name="Standard DNN" stroke="#dc2626" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </motion.div>
 
         {/* Bar Chart */}
-        <motion.div variants={item} className="glass-panel rounded-xl p-6">
-          <h2 className="font-semibold text-white mb-2">Error Comparison by Time Window</h2>
-          <p className="text-xs text-slate-400 mb-6">Evaluating model accuracy (MAE) metrics during peak coincidences.</p>
+        <motion.div variants={item} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+          <h2 className="font-bold text-slate-900 text-base mb-1">Error Comparison by Time Window</h2>
+          <p className="text-xs text-slate-500 mb-6">Evaluating model accuracy (MAE) metrics during peak coincidences.</p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={errorComparison} barGap={4}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-                <XAxis dataKey="hour" stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} tickFormatter={v => `${v} kW`} />
-                <Tooltip contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#f8fafc', borderRadius: '0.5rem' }} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="Standard" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="PINN" fill="#10b981" radius={[4, 4, 0, 0]} />
+              <BarChart data={errorComparison} barGap={6}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="hour" stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} tickFormatter={v => `${v} kW`} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.75rem', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
+                <Legend wrapperStyle={{ fontSize: 12, paddingTop: '8px' }} />
+                <Bar dataKey="Standard" fill="#ef4444" radius={[6, 6, 0, 0]} name="Standard DNN Error" />
+                <Bar dataKey="PINN" fill="#059669" radius={[6, 6, 0, 0]} name="PINN Physics Error" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -214,29 +223,29 @@ export default function PINNForecast() {
       </div>
 
       {/* Physics guide panel */}
-      <motion.div variants={item} className="glass-panel bg-gradient-to-r from-dark-800 to-brand/5 border-brand/10 rounded-xl p-6">
-        <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
-          <Info size={16} className="text-brand" /> Detailed Physics-Informed Forecasting Guide
+      <motion.div variants={item} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+        <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <Info size={17} className="text-emerald-600" /> Detailed Physics-Informed Forecasting Guide
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs leading-relaxed text-slate-300">
-          <div className="space-y-2">
-            <span className="font-semibold text-brand">1. Physics Loss vs Data Loss</span>
-            <p className="text-slate-400">
-              Standard neural networks only try to fit historical training data points (L_data). When weather conditions shift out-of-distribution (like record heatwaves), they make wild, physically impossible demand predictions. PINNs add a regularizer (L_physics) that forces predictions to respect grid topology equations.
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs leading-relaxed text-slate-600">
+          <div className="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-100">
+            <span className="font-bold text-emerald-800 block">1. Physics Loss vs Data Loss</span>
+            <p>
+              Standard neural networks only fit historical training data points. When weather conditions shift out-of-distribution (like extreme heatwaves), they make wild predictions. PINNs add an L_physics regularizer forcing predictions to respect grid circuit equations.
             </p>
           </div>
 
-          <div className="space-y-2">
-            <span className="font-semibold text-blue-400">2. Power Flow Balance Constraints</span>
-            <p className="text-slate-400">
-              The physics engine constraints demand prediction using power flow balance equations (P_gen = P_load + P_losses). If a prediction violates the conservation of energy principle across a radial distribution network, the loss penalty increases, guiding the network back to consistency.
+          <div className="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-100">
+            <span className="font-bold text-blue-800 block">2. Power Flow Balance Constraints</span>
+            <p>
+              The physics engine constrains demand prediction using power flow conservation laws (P_gen = P_load + P_loss). If a prediction violates physical energy limits across radial distribution lines, the penalty loss increases, guiding the network back to consistency.
             </p>
           </div>
 
-          <div className="space-y-2">
-            <span className="font-semibold text-purple-400">3. Practical Utility Impact</span>
-            <p className="text-slate-400">
-              By enforcing physics constraints, MPPKVVCL dispatchers get highly accurate peak forecasts during storms or heatwaves. This prevents premature load-shedding triggers and enables smooth coordination of virtual power plant reserves.
+          <div className="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-100">
+            <span className="font-bold text-purple-800 block">3. Practical MPPKVVCL Utility Impact</span>
+            <p>
+              By enforcing physical constraints, dispatchers get dependable peak forecasts during severe weather events. This prevents premature load-shedding triggers and enables smooth coordination of regional battery storage buffers.
             </p>
           </div>
         </div>

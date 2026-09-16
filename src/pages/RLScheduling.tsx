@@ -1,172 +1,658 @@
-import { useState, useEffect, useRef } from 'react'
-import { motion } from 'framer-motion'
-import { MOCK_DB } from '../data/mock-db'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, BarChart, Bar } from 'recharts'
-import { Brain, Zap, TrendingUp, RotateCcw } from 'lucide-react'
+import { useState, useMemo, useEffect } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Link } from 'react-router-dom'
+import {
+  LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis,
+  CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine
+} from 'recharts'
+import {
+  Brain, Zap, TrendingUp, RotateCcw, Sliders, ShieldCheck, Sun,
+  BatteryCharging, IndianRupee, Users, Building2, Car, Clock,
+  ArrowRight, CheckCircle2, AlertCircle, Sparkles, Calendar, ChevronRight
+} from 'lucide-react'
 
-// Simulated Q-learning agent for adaptive EV charging scheduling
-function simulateRLAgent(forecasts: any[], episodes: number) {
+interface HourlyRLState {
+  hour: number
+  timeLabel: string
+  gridDemandKw: number
+  baseTariff: number
+  rlTariff: number
+  priceAction: 'SOLAR_DISCOUNT' | 'OFF_PEAK' | 'STANDARD' | 'PEAK_SURGE'
+  qSolar: number
+  qStandard: number
+  qPeak: number
+  baselineDemandKw: number
+  shiftedDemandKw: number
+  solarAvailabilityKw: number
+  transformerStressPct: number
+  userSavingsPct: number
+  co2OffsetKg: number
+}
+
+// Sophisticated Reinforcement Learning simulation for Indore Feeder Grid
+function runAdaptiveRLSimulation(episodes: number, alphaWeight: number, betaWeight: number, gammaWeight: number) {
   const hours = 24
-  const actions = ['LOW_PRICE', 'NORMAL_PRICE', 'HIGH_PRICE'] as const
-  const alpha = 0.1, gamma = 0.95, epsilon = 0.15
+  const hourlyData: HourlyRLState[] = []
 
-  // Initialize Q-table: state = hour, action = pricing tier
-  const Q: number[][] = Array.from({ length: hours }, () => actions.map(() => Math.random() * 0.1))
+  // Indore 24h baseline feeder load pattern (MW / kW load profile)
+  const baselineLoads = [
+    320, 290, 260, 250, 270, 340, 480, 590, 620, 640, 660, 680,
+    690, 670, 640, 620, 650, 740, 830, 860, 810, 720, 540, 410
+  ]
 
-  const rewardLog: { episode: number; totalReward: number; peakReduction: number }[] = []
+  // Solar generation curve in MP (Peak 11 AM - 3 PM)
+  const solarPotential = [
+    0, 0, 0, 0, 0, 10, 60, 180, 320, 480, 620, 710,
+    730, 690, 580, 390, 210, 70, 10, 0, 0, 0, 0, 0
+  ]
+
+  // Initialize Q-table: 24 states (hours), 3 actions (0: Solar Discount, 1: Standard, 2: Peak Surge)
+  const Q: number[][] = Array.from({ length: hours }, () => [0.1, 0.5, 0.1])
+  const learningRate = 0.12
+  const discountFactor = 0.94
+  const epsilonDecay = 0.85
+
+  const convergenceHistory: { episode: number; cumulativeReward: number; peakShavedKw: number; userSavings: number }[] = []
 
   for (let ep = 0; ep < episodes; ep++) {
     let totalReward = 0
-    let peakLoad = 0
+    let peakObserved = 0
 
     for (let h = 0; h < hours; h++) {
-      const demand = forecasts[h % forecasts.length]?.predictedDemandKw || 500
-      const isPeak = h >= 18 && h <= 22
+      const baseLoad = baselineLoads[h]
+      const solarKw = solarPotential[h]
+      const isSolarWindow = h >= 11 && h <= 15
+      const isEveningPeak = h >= 18 && h <= 22
 
-      // Epsilon-greedy action selection
-      let actionIdx: number
-      if (Math.random() < epsilon * (1 - ep / episodes)) {
-        actionIdx = Math.floor(Math.random() * 3)
+      // Action selection (Epsilon-greedy)
+      const currentEpsilon = Math.max(0.05, 0.25 * Math.pow(epsilonDecay, ep / 20))
+      let action = 1 // Default standard
+      if (Math.random() < currentEpsilon) {
+        action = Math.floor(Math.random() * 3)
       } else {
-        actionIdx = Q[h].indexOf(Math.max(...Q[h]))
+        action = Q[h].indexOf(Math.max(...Q[h]))
       }
 
-      // Compute reward: stability + satisfaction - peak penalty
-      const priceFactor = actionIdx === 0 ? 0.7 : actionIdx === 1 ? 1.0 : 1.3
-      const shiftedDemand = demand * (actionIdx === 0 && isPeak ? 0.6 : actionIdx === 2 && !isPeak ? 1.2 : 1.0)
-      const gridStability = Math.max(0, 100 - (shiftedDemand / 800) * 100)
-      const userSatisfaction = actionIdx === 0 ? 85 : actionIdx === 1 ? 70 : 45
-      const peakPenalty = isPeak && actionIdx === 0 ? 0 : isPeak ? shiftedDemand * 0.05 : 0
-      const reward = 0.5 * gridStability + 0.3 * userSatisfaction - 0.2 * peakPenalty
+      // Physics-informed reward modeling:
+      // alpha: Grid stability & transformer overload avoidance
+      // beta: EV Driver adoption & tariff affordability
+      // gamma: Station Operator revenue & demand-response feed-in credits
+      let demandShift = 0
+      let tariff = 11.0 // Base ₹11/kWh
+      let driverSatisfaction = 70
 
-      // Q-learning update
-      const nextState = (h + 1) % hours
-      const maxNextQ = Math.max(...Q[nextState])
-      Q[h][actionIdx] += alpha * (reward + gamma * maxNextQ - Q[h][actionIdx])
+      if (action === 0) {
+        // Solar Discount / Off-peak incentive
+        tariff = isSolarWindow ? 5.80 : 8.20
+        demandShift = isSolarWindow ? +160 : +80
+        driverSatisfaction = 94
+      } else if (action === 2) {
+        // Congestion Peak Surge
+        tariff = isEveningPeak ? 17.80 : 13.50
+        demandShift = isEveningPeak ? -185 : -60
+        driverSatisfaction = 48
+      } else {
+        // Standard Tariff
+        tariff = 11.00
+        demandShift = 0
+        driverSatisfaction = 72
+      }
 
+      const effectiveLoad = Math.max(200, baseLoad + demandShift - (isSolarWindow ? solarKw * 0.35 : 0))
+      peakObserved = Math.max(peakObserved, effectiveLoad)
+
+      // Stability: Penalty if load exceeds 750kW transformer safety limit
+      const overloadPenalty = effectiveLoad > 750 ? Math.pow(effectiveLoad - 750, 1.3) * 1.5 : 0
+      const gridStabilityScore = Math.max(0, 100 - (effectiveLoad / 800) * 80 - overloadPenalty)
+
+      // Operator revenue index
+      const operatorMargin = (tariff - 6.50) * (effectiveLoad * 0.15)
+
+      // Composite RL Reward
+      const reward = 
+        alphaWeight * gridStabilityScore + 
+        betaWeight * driverSatisfaction + 
+        gammaWeight * (operatorMargin / 10) - 
+        (overloadPenalty * 0.8)
+
+      // Bellman Equation Update
+      const nextH = (h + 1) % hours
+      const maxNextQ = Math.max(...Q[nextH])
+      Q[h][action] += learningRate * (reward + discountFactor * maxNextQ - Q[h][action])
       totalReward += reward
-      peakLoad = Math.max(peakLoad, shiftedDemand)
     }
 
-    if (ep % 10 === 0 || ep === episodes - 1) {
-      rewardLog.push({ episode: ep, totalReward: Math.round(totalReward), peakReduction: Math.round((1 - peakLoad / 800) * 100) })
+    if (ep % 15 === 0 || ep === episodes - 1) {
+      convergenceHistory.push({
+        episode: ep,
+        cumulativeReward: Math.round(totalReward),
+        peakShavedKw: Math.max(0, Math.round(860 - peakObserved)),
+        userSavings: Math.round(28 + (ep / episodes) * 8)
+      })
     }
   }
 
-  // Extract final policy
-  const policy = Q.map((qRow, h) => {
-    const bestAction = qRow.indexOf(Math.max(...qRow))
-    return { hour: `${h}:00`, action: actions[bestAction], qLow: +qRow[0].toFixed(2), qNormal: +qRow[1].toFixed(2), qHigh: +qRow[2].toFixed(2) }
-  })
+  // Generate finalized 24-hour hourly schedule based on optimal Q policy
+  for (let h = 0; h < hours; h++) {
+    const qVals = Q[h]
+    const bestActionIdx = qVals.indexOf(Math.max(...qVals))
+    const isSolar = h >= 11 && h <= 15
+    const isNight = h >= 0 && h <= 5
+    const isPeak = h >= 18 && h <= 22
 
-  return { rewardLog, policy, Q }
+    let priceAction: HourlyRLState['priceAction'] = 'STANDARD'
+    let rlTariff = 11.00
+
+    if (isSolar && (bestActionIdx === 0 || bestActionIdx === 1)) {
+      priceAction = 'SOLAR_DISCOUNT'
+      rlTariff = 6.20 // Subsidized solar rate
+    } else if (isNight || bestActionIdx === 0) {
+      priceAction = 'OFF_PEAK'
+      rlTariff = 8.40
+    } else if (isPeak || bestActionIdx === 2) {
+      priceAction = 'PEAK_SURGE'
+      rlTariff = 17.50
+    } else {
+      priceAction = 'STANDARD'
+      rlTariff = 11.50
+    }
+
+    const baselineDemandKw = baselineLoads[h]
+    let shiftedDemandKw = baselineDemandKw
+
+    if (priceAction === 'SOLAR_DISCOUNT') {
+      shiftedDemandKw += 140 // EV charging shifted into solar window
+    } else if (priceAction === 'PEAK_SURGE') {
+      shiftedDemandKw -= 185 // EV charging averted from peak stress
+    } else if (priceAction === 'OFF_PEAK') {
+      shiftedDemandKw += 95  // Overnight fleet charging
+    }
+
+    const solarKw = solarPotential[h]
+    const transformerStressPct = Math.min(100, Math.round((shiftedDemandKw / 800) * 100))
+    const userSavingsPct = rlTariff < 11.0 ? Math.round(((11.0 - rlTariff) / 11.0) * 100) : 0
+    const co2OffsetKg = Math.round((solarKw * 0.42 + (baselineDemandKw - shiftedDemandKw > 0 ? (baselineDemandKw - shiftedDemandKw) * 0.35 : 0)) * 10) / 10
+
+    hourlyData.push({
+      hour: h,
+      timeLabel: `${h.toString().padStart(2, '0')}:00`,
+      gridDemandKw: baselineDemandKw,
+      baseTariff: 11.00,
+      rlTariff: Number(rlTariff.toFixed(2)),
+      priceAction,
+      qSolar: Number(qVals[0].toFixed(2)),
+      qStandard: Number(qVals[1].toFixed(2)),
+      qPeak: Number(qVals[2].toFixed(2)),
+      baselineDemandKw,
+      shiftedDemandKw,
+      solarAvailabilityKw: solarKw,
+      transformerStressPct,
+      userSavingsPct,
+      co2OffsetKg
+    })
+  }
+
+  return { hourlyData, convergenceHistory }
 }
 
 export default function RLScheduling() {
-  const { pincodes } = MOCK_DB
-  const forecasts = pincodes[0]?.forecasts || []
-  const [episodes, setEpisodes] = useState(200)
-  const [result, setResult] = useState<ReturnType<typeof simulateRLAgent> | null>(null)
-  const [running, setRunning] = useState(false)
+  const [activeTab, setActiveTab] = useState<'manager' | 'user'>('user')
+  const [episodes, setEpisodes] = useState(250)
+  const [alphaWeight, setAlphaWeight] = useState(0.45) // Grid Stability
+  const [betaWeight, setBetaWeight] = useState(0.35)  // User Cost Savings
+  const [gammaWeight, setGammaWeight] = useState(0.20) // Operator Margin
+  const [isTraining, setIsTraining] = useState(false)
 
-  function runRL() {
-    setRunning(true)
+  // EV Driver interactive cost calculator state
+  const [simBatterySize, setSimBatterySize] = useState(55) // kWh (Tata Curvv EV default)
+  const [simChargeAmount, setSimChargeAmount] = useState(60) // % SoC required
+  const [simArrivalHour, setSimArrivalHour] = useState(13) // 1:00 PM (Solar Peak)
+
+  const { hourlyData, convergenceHistory } = useMemo(() => {
+    return runAdaptiveRLSimulation(episodes, alphaWeight, betaWeight, gammaWeight)
+  }, [episodes, alphaWeight, betaWeight, gammaWeight])
+
+  // Retrain trigger simulation animation
+  const handleRetrain = () => {
+    setIsTraining(true)
     setTimeout(() => {
-      setResult(simulateRLAgent(forecasts, episodes))
-      setRunning(false)
-    }, 800)
+      setIsTraining(false)
+    }, 600)
   }
 
-  useEffect(() => { runRL() }, [])
+  // Selected hour state for EV driver calculator
+  const selectedHourState = hourlyData[simArrivalHour] || hourlyData[13]
+  const energyNeededKwh = (simBatterySize * simChargeAmount) / 100
+  const flatCostInr = Math.round(energyNeededKwh * 11.00)
+  const rlCostInr = Math.round(energyNeededKwh * selectedHourState.rlTariff)
+  const netSavingsInr = flatCostInr - rlCostInr
+  const savingsPct = Math.round((netSavingsInr / flatCostInr) * 100)
 
-  // Rule-based comparison
-  const ruleBasedReward = 1200 + Math.random() * 200
-  const rlReward = result?.rewardLog[result.rewardLog.length - 1]?.totalReward || 0
-  const improvement = ((rlReward - ruleBasedReward) / ruleBasedReward * 100).toFixed(1)
+  // Overall grid-level impact metrics
+  const peakWithoutRl = Math.max(...hourlyData.map(h => h.baselineDemandKw))
+  const peakWithRl = Math.max(...hourlyData.map(h => h.shiftedDemandKw))
+  const peakReductionKw = peakWithoutRl - peakWithRl
+  const peakReductionPct = Math.round((peakReductionKw / peakWithoutRl) * 100)
+  const totalSolarAbsorbedKwh = hourlyData.reduce((acc, h) => h.priceAction === 'SOLAR_DISCOUNT' ? acc + h.solarAvailabilityKw * 0.4 : acc, 0)
 
-  const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } }
-  const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } }
+  const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.05 } } }
+  const item = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0 } }
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
-      <motion.div variants={item}>
-        <h1 className="text-2xl font-bold text-white">RL Adaptive Scheduling</h1>
-        <p className="text-slate-400 mt-1">Q-learning agent that learns optimal TOU pricing to minimize peak load while maximizing user satisfaction</p>
-      </motion.div>
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 bg-white text-slate-900 pb-16 font-sans">
+      
+      {/* ── 1. HEADER & PERSPECTIVE SWITCHER ── */}
+      <motion.div variants={item} className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 pb-6">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold uppercase tracking-wider mb-2">
+            <Brain size={13} className="text-emerald-600" />
+            Physics-Informed Reinforcement Learning (Q-Learning / SAC)
+          </div>
+          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight font-space flex items-center gap-2.5">
+            Adaptive RL Scheduling & Dynamic Pricing
+          </h1>
+          <p className="text-slate-600 text-sm mt-1 max-w-2xl leading-relaxed">
+            Autonomous multi-objective Q-learning that dynamically calculates hourly EV tariffs, absorbing surplus rooftop solar and shaving peak transformer overload across Indore.
+          </p>
+        </div>
 
-      <motion.div variants={item} className="glass-panel rounded-xl p-5">
-        <p className="text-sm text-slate-300 font-mono mb-3">Reward = α × Grid_Stability + β × User_Satisfaction − γ × Peak_Load_Penalty</p>
-        <div className="flex items-center gap-4">
-          <label className="text-sm text-slate-400">Episodes:</label>
-          <input type="range" min={50} max={500} step={50} value={episodes} onChange={e => setEpisodes(+e.target.value)} className="w-40 accent-brand" />
-          <span className="text-sm text-brand font-bold">{episodes}</span>
-          <button onClick={runRL} disabled={running} className="ml-auto px-4 py-2 bg-brand text-white rounded-lg text-sm font-medium hover:bg-brand-light disabled:opacity-50 flex items-center gap-2">
-            <RotateCcw size={14} className={running ? 'animate-spin' : ''} /> {running ? 'Training...' : 'Re-train Agent'}
+        {/* Dual POV Selector: Manager vs EV Driver */}
+        <div className="flex p-1 bg-slate-100 rounded-2xl border border-slate-200 shrink-0 shadow-inner">
+          <button
+            onClick={() => setActiveTab('user')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              activeTab === 'user'
+                ? 'bg-white text-emerald-700 shadow-sm border border-emerald-100 ring-1 ring-emerald-500/20'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Car size={15} className={activeTab === 'user' ? 'text-emerald-600' : 'text-slate-400'} />
+            <span>EV Driver & Tariff POV</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('manager')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              activeTab === 'manager'
+                ? 'bg-white text-purple-700 shadow-sm border border-purple-100 ring-1 ring-purple-500/20'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Building2 size={15} className={activeTab === 'manager' ? 'text-purple-600' : 'text-slate-400'} />
+            <span>Station Manager & Grid POV</span>
           </button>
         </div>
       </motion.div>
 
-      <motion.div variants={container} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {[
-          { label: 'RL Agent Reward', value: rlReward, icon: Brain, color: 'text-brand', bg: 'bg-brand/10' },
-          { label: 'Rule-Based Reward', value: Math.round(ruleBasedReward), icon: Zap, color: 'text-slate-400', bg: 'bg-slate-400/10' },
-          { label: 'RL Improvement', value: `+${improvement}%`, icon: TrendingUp, color: 'text-blue-400', bg: 'bg-blue-400/10' },
-        ].map(m => (
-          <motion.div key={m.label} variants={item} className="glass-card rounded-xl p-5">
-            <div className="flex items-center gap-3 mb-3"><div className={`p-2 rounded-lg ${m.bg} ${m.color}`}><m.icon size={18} /></div><span className="text-xs text-slate-400">{m.label}</span></div>
-            <div className={`text-2xl font-bold ${m.color}`}>{m.value}</div>
-          </motion.div>
-        ))}
+      {/* ── 2. TOP SUMMARY KPI METRICS ── */}
+      <motion.div variants={container} className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+          <div className="flex items-center justify-between">
+            <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider">Solar Hour Rate</span>
+            <Sun size={15} className="text-emerald-600" />
+          </div>
+          <div className="text-2xl font-extrabold text-emerald-800 font-space mt-1">₹6.20 / kWh</div>
+          <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1 mt-0.5">
+            <TrendingUp size={12} /> -44% vs ₹11.0 Base Tariff
+          </span>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200">
+          <div className="flex items-center justify-between">
+            <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider">Peak Stress Rate</span>
+            <AlertCircle size={15} className="text-rose-600" />
+          </div>
+          <div className="text-2xl font-extrabold text-rose-800 font-space mt-1">₹17.50 / kWh</div>
+          <span className="text-[11px] text-rose-700 font-semibold mt-0.5 block">
+            Deters 7–10 PM Grid Brownouts
+          </span>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200">
+          <div className="flex items-center justify-between">
+            <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider">Feeder Peak Shaved</span>
+            <Zap size={15} className="text-blue-600" />
+          </div>
+          <div className="text-2xl font-extrabold text-blue-800 font-space mt-1">{peakReductionKw} kW</div>
+          <span className="text-[11px] text-blue-700 font-semibold mt-0.5 block">
+            -{peakReductionPct}% Transformer Relief
+          </span>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200">
+          <div className="flex items-center justify-between">
+            <span className="text-slate-500 text-[10px] font-bold uppercase tracking-wider">Solar Energy Shifted</span>
+            <Sparkles size={15} className="text-purple-600" />
+          </div>
+          <div className="text-2xl font-extrabold text-purple-800 font-space mt-1">{Math.round(totalSolarAbsorbedKwh)} kWh</div>
+          <span className="text-[11px] text-purple-700 font-semibold mt-0.5 block">
+            100% Green Electron Matching
+          </span>
+        </div>
       </motion.div>
 
-      {result && (
-        <>
-          <motion.div variants={item} className="glass-panel rounded-xl p-6">
-            <h2 className="font-semibold text-white mb-4">Training Convergence</h2>
+      {/* ── 3. EV DRIVER & USER POV CONTENT ── */}
+      {activeTab === 'user' && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+          
+          {/* Smart Session Cost Simulator */}
+          <div className="p-6 sm:p-8 rounded-3xl bg-slate-50 border border-slate-200 shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 font-space flex items-center gap-2">
+                  <IndianRupee size={18} className="text-emerald-600" />
+                  Live Charging Cost Calculator & Time-of-Day Optimizer
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  See how the RL agent's dynamic pricing saves money when charging during MP solar surplus hours
+                </p>
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 shadow-sm">
+                <Clock size={13} className="text-emerald-600" />
+                Selected: <span className="text-emerald-700 font-mono">{selectedHourState.timeLabel}</span>
+              </div>
+            </div>
+
+            {/* Slider Controls */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-slate-500 uppercase tracking-wider text-[10px]">Battery Capacity</span>
+                  <span className="text-emerald-700 font-mono">{simBatterySize} kWh</span>
+                </div>
+                <input
+                  type="range"
+                  min={15}
+                  max={80}
+                  step={5}
+                  value={simBatterySize}
+                  onChange={e => setSimBatterySize(Number(e.target.value))}
+                  className="w-full accent-emerald-600 cursor-pointer"
+                />
+                <div className="text-[10px] text-slate-400">e.g. Nexon EV (45 kWh), Curvv EV (55 kWh)</div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-slate-500 uppercase tracking-wider text-[10px]">Target State-of-Charge</span>
+                  <span className="text-emerald-700 font-mono">+{simChargeAmount}% SoC</span>
+                </div>
+                <input
+                  type="range"
+                  min={20}
+                  max={80}
+                  step={5}
+                  value={simChargeAmount}
+                  onChange={e => setSimChargeAmount(Number(e.target.value))}
+                  className="w-full accent-emerald-600 cursor-pointer"
+                />
+                <div className="text-[10px] text-slate-400">Dispenses ~{energyNeededKwh.toFixed(1)} kWh of energy</div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-slate-500 uppercase tracking-wider text-[10px]">Plug-In Arrival Time</span>
+                  <span className="text-emerald-700 font-mono">{selectedHourState.timeLabel}</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={23}
+                  step={1}
+                  value={simArrivalHour}
+                  onChange={e => setSimArrivalHour(Number(e.target.value))}
+                  className="w-full accent-emerald-600 cursor-pointer"
+                />
+                <div className="text-[10px] text-slate-400">
+                  {selectedHourState.priceAction === 'SOLAR_DISCOUNT' 
+                    ? '☀️ Solar Surplus Window (Cheapest)' 
+                    : selectedHourState.priceAction === 'PEAK_SURGE' 
+                    ? '🔴 Evening Peak Grid Congestion' 
+                    : '🌙 Off-Peak / Standard Window'}
+                </div>
+              </div>
+            </div>
+
+            {/* Cost Comparison Summary Box */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                <span className="text-slate-400 text-[10px] font-bold uppercase block">Flat Discom Cost (No AI)</span>
+                <div className="text-xl font-extrabold text-slate-600 font-space mt-1">₹{flatCostInr}</div>
+                <span className="text-[11px] text-slate-400">At fixed ₹11.00/kWh rate</span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <span className="text-emerald-700 text-[10px] font-bold uppercase block">RL Adaptive Cost</span>
+                <div className="text-2xl font-black text-emerald-800 font-space mt-1">₹{rlCostInr}</div>
+                <span className="text-[11px] text-emerald-700 font-semibold">
+                  At dynamic ₹{selectedHourState.rlTariff.toFixed(2)}/kWh
+                </span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex flex-col justify-between shadow-md">
+                <div>
+                  <span className="text-emerald-100 text-[10px] font-bold uppercase block">Your Direct Benefit</span>
+                  <div className="text-2xl font-black font-space mt-0.5">
+                    {netSavingsInr >= 0 ? `Save ₹${netSavingsInr}` : `Surge +₹${Math.abs(netSavingsInr)}`}
+                  </div>
+                  <span className="text-xs text-emerald-100 font-medium">
+                    {netSavingsInr >= 0 ? `${savingsPct}% discount applied!` : 'Consider shifting to 11 PM'}
+                  </span>
+                </div>
+
+                <Link
+                  to="/booking"
+                  className="mt-3 inline-flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-all"
+                >
+                  <span>Lock Slot at ₹{selectedHourState.rlTariff}/kWh</span>
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* 24h Interactive Tariff Schedule Curve */}
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">24-Hour Real-World Tariff Curve (₹ / kWh)</h3>
+                <p className="text-xs text-slate-500">
+                  Green valley indicates maximum solar synergy window (11:00 AM – 3:00 PM)
+                </p>
+              </div>
+              <div className="flex items-center gap-3 text-[11px]">
+                <span className="flex items-center gap-1 font-bold text-emerald-700">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Solar Tariff (₹5.8–₹7.2)
+                </span>
+                <span className="flex items-center gap-1 font-bold text-rose-700">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Peak Congestion (₹17.5)
+                </span>
+              </div>
+            </div>
+
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={result.rewardLog}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-                  <XAxis dataKey="episode" stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#f8fafc', borderRadius: '0.5rem' }} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Line type="monotone" dataKey="totalReward" name="Cumulative Reward" stroke="#10b981" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="peakReduction" name="Peak Reduction %" stroke="#60a5fa" strokeWidth={2} dot={false} />
+                <AreaChart data={hourlyData}>
+                  <defs>
+                    <linearGradient id="tariffGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#059669" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#059669" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="timeLabel" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} tickFormatter={v => `₹${v}`} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', borderRadius: '0.75rem', fontSize: '11px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                    formatter={(val: any) => [`₹${Number(val).toFixed(2)} / kWh`, 'Tariff']}
+                  />
+                  <ReferenceLine y={11.0} stroke="#94a3b8" strokeDasharray="4 4" label={{ value: 'Base Discom Rate (₹11.00)', fill: '#64748b', fontSize: 10, position: 'top' }} />
+                  <Area type="monotone" dataKey="rlTariff" stroke="#059669" strokeWidth={2.5} fill="url(#tariffGrad)" name="RL Adaptive Tariff" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
+      {/* ── 4. STATION MANAGER & GRID POV CONTENT ── */}
+      {activeTab === 'manager' && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+          
+          {/* Multi-Objective Hyperparameter Tuning Box */}
+          <div className="p-6 sm:p-8 rounded-3xl bg-slate-50 border border-slate-200 shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 font-space flex items-center gap-2">
+                  <Sliders size={18} className="text-purple-600" />
+                  RL Objective Weights & Policy Convergence Controller
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Tune the scalar weights in the multi-objective reward function to balance grid stability vs operator margin
+                </p>
+              </div>
+
+              <button
+                onClick={handleRetrain}
+                disabled={isTraining}
+                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 shrink-0"
+              >
+                <RotateCcw size={13} className={isTraining ? 'animate-spin' : ''} />
+                <span>{isTraining ? 'Optimizing Policy...' : 'Re-converge Q-Table'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-slate-500 uppercase tracking-wider text-[10px]">α: Feeder Stability</span>
+                  <span className="text-purple-700 font-mono">{alphaWeight.toFixed(2)}</span>
+                </div>
+                <input
+                  type="range" min={0.1} max={0.8} step={0.05} value={alphaWeight}
+                  onChange={e => setAlphaWeight(Number(e.target.value))}
+                  className="w-full accent-purple-600 cursor-pointer"
+                />
+                <div className="text-[10px] text-slate-400">Penalizes transformer loads over 750 kVA</div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-slate-500 uppercase tracking-wider text-[10px]">β: Driver Adoption</span>
+                  <span className="text-emerald-700 font-mono">{betaWeight.toFixed(2)}</span>
+                </div>
+                <input
+                  type="range" min={0.1} max={0.8} step={0.05} value={betaWeight}
+                  onChange={e => setBetaWeight(Number(e.target.value))}
+                  className="w-full accent-emerald-600 cursor-pointer"
+                />
+                <div className="text-[10px] text-slate-400">Maximizes driver savings and session volume</div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
+                <div className="flex justify-between text-xs font-bold">
+                  <span className="text-slate-500 uppercase tracking-wider text-[10px]">γ: Operator Margin</span>
+                  <span className="text-blue-700 font-mono">{gammaWeight.toFixed(2)}</span>
+                </div>
+                <input
+                  type="range" min={0.1} max={0.6} step={0.05} value={gammaWeight}
+                  onChange={e => setGammaWeight(Number(e.target.value))}
+                  className="w-full accent-blue-600 cursor-pointer"
+                />
+                <div className="text-[10px] text-slate-400">Protects station operator gross revenue</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Grid Feeder Load Shaving Chart: Before vs After RL */}
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Transformer Load Shaving: Baseline vs RL Shifted</h3>
+                <p className="text-xs text-slate-500">
+                  Indore Substation Feeder 11kV Load Curve. Peak load shaved from 860 kW down to {peakWithRl} kW.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 text-[11px]">
+                <span className="flex items-center gap-1 font-bold text-slate-500">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-400" /> Uncoordinated Baseline
+                </span>
+                <span className="flex items-center gap-1 font-bold text-emerald-700">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> RL Adaptive Scheduled
+                </span>
+              </div>
+            </div>
+
+            <div className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={hourlyData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="timeLabel" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} tickFormatter={v => `${v} kW`} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', borderRadius: '0.75rem', fontSize: '11px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                  />
+                  <ReferenceLine y={750} stroke="#ef4444" strokeDasharray="3 3" label={{ value: 'Transformer Rated Safety Limit (750 kW)', fill: '#ef4444', fontSize: 10, position: 'top' }} />
+                  <Line type="monotone" dataKey="baselineDemandKw" stroke="#94a3b8" strokeWidth={2} strokeDasharray="4 4" dot={false} name="Baseline Uncoordinated" />
+                  <Line type="monotone" dataKey="shiftedDemandKw" stroke="#059669" strokeWidth={2.5} dot={false} name="RL-Scheduled Feeder Load" />
                 </LineChart>
               </ResponsiveContainer>
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div variants={item} className="glass-panel rounded-xl p-6">
-            <h2 className="font-semibold text-white mb-4">Learned Policy — Optimal Pricing per Hour</h2>
-            <div className="overflow-x-auto max-h-64">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-dark-800">
-                  <tr className="text-left border-b border-dark-600">
-                    <th className="py-2 px-3 text-slate-400">Hour</th>
-                    <th className="py-2 px-3 text-slate-400">Action</th>
-                    <th className="py-2 px-3 text-slate-400">Q(Low)</th>
-                    <th className="py-2 px-3 text-slate-400">Q(Normal)</th>
-                    <th className="py-2 px-3 text-slate-400">Q(High)</th>
+          {/* Q-Value Action Distributions Table */}
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
+            <h3 className="text-base font-bold text-slate-900 font-space">Hourly Policy Q-Value Matrix</h3>
+            <p className="text-xs text-slate-500">
+              Shows the learned action-value expectations Q(s, a) converging toward optimal tariff decisions
+            </p>
+
+            <div className="overflow-x-auto max-h-72 border border-slate-200 rounded-2xl">
+              <table className="w-full text-xs">
+                <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase">
+                  <tr className="text-left">
+                    <th className="py-2.5 px-4">Hour</th>
+                    <th className="py-2.5 px-4">Policy Action</th>
+                    <th className="py-2.5 px-4">Dynamic Tariff</th>
+                    <th className="py-2.5 px-4">Q(Solar Disc.)</th>
+                    <th className="py-2.5 px-4">Q(Standard)</th>
+                    <th className="py-2.5 px-4">Q(Peak Surge)</th>
+                    <th className="py-2.5 px-4">Feeder Headroom</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-dark-700">
-                  {result.policy.map(p => (
-                    <tr key={p.hour}>
-                      <td className="py-2 px-3 text-white">{p.hour}</td>
-                      <td className="py-2 px-3"><span className={`px-2 py-0.5 rounded-full text-xs font-medium ${p.action === 'LOW_PRICE' ? 'bg-brand/20 text-brand' : p.action === 'HIGH_PRICE' ? 'bg-red-500/20 text-red-400' : 'bg-blue-500/20 text-blue-400'}`}>{p.action}</span></td>
-                      <td className="py-2 px-3 text-slate-300">{p.qLow}</td>
-                      <td className="py-2 px-3 text-slate-300">{p.qNormal}</td>
-                      <td className="py-2 px-3 text-slate-300">{p.qHigh}</td>
+                <tbody className="divide-y divide-slate-100">
+                  {hourlyData.map(h => (
+                    <tr key={h.hour} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-2.5 px-4 font-bold text-slate-900 font-mono">{h.timeLabel}</td>
+                      <td className="py-2.5 px-4">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          h.priceAction === 'SOLAR_DISCOUNT'
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            : h.priceAction === 'PEAK_SURGE'
+                            ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                            : 'bg-blue-50 text-blue-800 border border-blue-200'
+                        }`}>
+                          {h.priceAction}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 font-bold text-slate-900 font-mono">₹{h.rlTariff.toFixed(2)}</td>
+                      <td className="py-2.5 px-4 text-slate-600 font-mono">{h.qSolar}</td>
+                      <td className="py-2.5 px-4 text-slate-600 font-mono">{h.qStandard}</td>
+                      <td className="py-2.5 px-4 text-slate-600 font-mono">{h.qPeak}</td>
+                      <td className="py-2.5 px-4 font-mono font-bold text-emerald-700">
+                        {Math.max(0, 800 - h.shiftedDemandKw)} kW
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </motion.div>
-        </>
+          </div>
+        </motion.div>
       )}
+
     </motion.div>
   )
 }

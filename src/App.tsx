@@ -1,6 +1,14 @@
 import { useState, useEffect } from 'react'
-import { Routes, Route, Link, useLocation } from 'react-router-dom'
-import { LayoutDashboard, LineChart, Zap, Map as MapIcon, List, ZapIcon, GitCompareArrows, Activity, IndianRupee, ClipboardCheck, Users, Brain, Sun, Battery, AlertTriangle, Calendar, Network, FlaskConical, Menu, X } from 'lucide-react'
+import { Routes, Route, Link, useLocation, useNavigate, Navigate } from 'react-router-dom'
+import { 
+  LayoutDashboard, LineChart, Zap, Map as MapIcon, List, ZapIcon, 
+  Activity, IndianRupee, Users, 
+  Brain, Sun, Battery, AlertTriangle, Calendar, Network, FlaskConical, 
+  Menu, X, Car, Building2, User, LogOut,
+  Sparkles, Sliders, MapPin, Compass, Navigation, 
+  CheckCircle2, Newspaper, BookOpen,
+  CreditCard, ShoppingBag, ArrowLeftRight, ArrowRight
+} from 'lucide-react'
 import { clsx } from 'clsx'
 
 import LandingPage from './pages/LandingPage'
@@ -21,115 +29,406 @@ import LoadSheddingAlerts from './pages/LoadSheddingAlerts'
 import SlotBooking from './pages/SlotBooking'
 import GNNPlacement from './pages/GNNPlacement'
 import PINNForecast from './pages/PINNForecast'
+import AIModelsHub from './pages/AIModelsHub'
 import GeminiChat from './components/GeminiChat'
+import LoginModal from './components/LoginModal'
+
+// Driver Role Pages
+import UserNearestStations from './pages/UserNearestStations'
+import UserBookings from './pages/UserBookings'
+import UserEcoPassCard from './pages/UserEcoPassCard'
+
+// Ecogears-Inspired Public Feature Pages
+import EVCatalog from './pages/EVCatalog'
+import EVComparator from './pages/EVComparator'
+import EVJourneyPlanner from './pages/EVJourneyPlanner'
+import { EVNewsHub } from './pages/EVNewsHub'
+import { EVKnowledgeCenter } from './pages/EVKnowledgeCenter'
+import { ChargeSensePass } from './pages/ChargeSensePass'
+import { BecomePartner } from './pages/BecomePartner'
+import ManagerEcochargerROI from './pages/ManagerEcochargerROI'
+import { EVAccessories } from './pages/EVAccessories'
+import { QuickBites } from './pages/QuickBites'
+import { AboutChargeSense } from './pages/AboutChargeSense'
+
+import { useAuth } from './context/AuthContext'
+
+// Ecogears-Exact Two-Tier Public Navigation
+function PublicLayout({ children }: { children: React.ReactNode }) {
+  const { openLoginModal, quickLogin } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  const quickEnter = (targetRole: 'user' | 'station_manager') => {
+    if (targetRole === 'user') {
+      quickLogin('user_driver')
+      navigate('/user/nearest')
+    } else {
+      quickLogin('manager_vijay')
+      navigate('/dashboard')
+    }
+  }
+
+  const navLinks = [
+    { label: 'EV News', href: '/news', icon: Newspaper },
+    { label: 'EV Catalog', href: '/ev-catalog', icon: Car },
+    { label: 'Compare EVs', href: '/ev-compare', icon: ArrowLeftRight },
+    { label: 'EV Guides', href: '/guides', icon: BookOpen },
+    { label: 'Ecopass Card', href: '/pass', icon: CreditCard },
+    { label: 'Web Stories', href: '/stories', icon: Sparkles },
+    { label: 'AI Models & Research', href: '/models', icon: Brain },
+  ]
+
+  return (
+    <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans">
+      {/* ── Single-Line Clean Navigation Header ── */}
+      <header className="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          {/* Logo & Brand */}
+          <Link to="/" className="flex items-center gap-2.5 group shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform">
+              <Zap className="w-4.5 h-4.5 text-white fill-white" />
+            </div>
+            <div>
+              <div className="font-extrabold text-base text-slate-900 tracking-tight">
+                ChargeSense <span className="text-emerald-600">AI</span>
+              </div>
+              <div className="text-[9px] text-slate-400 font-semibold tracking-widest uppercase leading-none">MPPKVVCL Smart Grid</div>
+            </div>
+          </Link>
+
+          {/* Navigation Links - Single Row */}
+          <nav className="hidden xl:flex items-center gap-1">
+            {navLinks.map(item => {
+              const isActive = location.pathname === item.href
+              return (
+                <Link
+                  key={item.label}
+                  to={item.href}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+                    isActive
+                      ? 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  <item.icon className="w-3.5 h-3.5 flex-shrink-0" />
+                  {item.label}
+                </Link>
+              )
+            })}
+          </nav>
+
+          {/* Right Action Button - Leads to Directed Role Portals */}
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/#portals"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-sm"
+            >
+              <span>Role Portals</span>
+              <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Responsive Horizontal Nav bar for screens below XL */}
+        <div className="xl:hidden border-t border-slate-100 px-4 py-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none bg-slate-50/50">
+          {navLinks.map(item => {
+            const isActive = location.pathname === item.href
+            return (
+              <Link
+                key={item.label}
+                to={item.href}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+                  isActive
+                    ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 bg-white border border-slate-200'
+                }`}
+              >
+                <item.icon className="w-3 h-3 flex-shrink-0" />
+                {item.label}
+              </Link>
+            )
+          })}
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 bg-white">
+        {children}
+      </main>
+
+      {/* Ecogears-Style Full Footer */}
+      <footer className="bg-white border-t border-slate-200 py-12 text-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 mb-8">
+            <div className="col-span-2 sm:col-span-1 space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-emerald-600 flex items-center justify-center"><Zap className="w-4 h-4 text-white fill-white" /></div>
+                <span className="font-extrabold text-slate-900">ChargeSense AI</span>
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed">India's intelligent EV charging and grid orchestration platform for MPPKVVCL and Smart Cities.</p>
+              <div className="text-[10px] text-emerald-700 font-semibold">National Clean Energy & Smart EV Grid Platform</div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">EV News</div>
+              {[['Electric Cars', '/news'], ['Electric Scooters', '/news'], ['Electric Bikes', '/news'], ['EV Charging', '/news'], ['EV Battery', '/news']].map(([l,h]) => (
+                <Link key={l} to={h} className="block text-xs text-slate-500 hover:text-emerald-600 transition-colors">{l}</Link>
+              ))}
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">EV Hub</div>
+              {[['EV Catalog', '/ev-catalog'], ['Compare EVs', '/ev-compare'], ['ChargeSense Ecopass', '/pass'], ['Ecocharger Host', '/partner'], ['EV Guides', '/guides']].map(([l,h]) => (
+                <Link key={l} to={h} className="block text-xs text-slate-500 hover:text-emerald-600 transition-colors">{l}</Link>
+              ))}
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">Portals</div>
+              <button onClick={() => quickEnter('user')} className="block text-xs text-slate-500 hover:text-emerald-600 transition-colors text-left">EV Driver Portal</button>
+              <Link to="/partner" className="block text-xs text-slate-500 hover:text-emerald-600 transition-colors">Become a Partner</Link>
+              <Link to="/about" className="block text-xs text-slate-500 hover:text-emerald-600 transition-colors">About ChargeSense</Link>
+              <Link to="/models" className="block text-xs text-emerald-600 font-bold hover:text-emerald-700 transition-colors">⚡ AI Models & Weights</Link>
+            </div>
+          </div>
+          <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-400">
+            <span>© 2026 ChargeSense AI & MPPKVVCL. Inspired by Ecogears.in for the Indian EV ecosystem.</span>
+            <span>Indore Smart Grid Node • Privacy Policy • Terms of Service</span>
+          </div>
+        </div>
+      </footer>
+
+      <LoginModal />
+    </div>
+  )
+}
 
 export default function App() {
   const location = useLocation()
+  const navigate = useNavigate()
   const isLanding = location.pathname === '/'
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
-  // Automatically close sidebar when navigation path changes
+  const { user, role, logout } = useAuth()
+
   useEffect(() => {
     setIsSidebarOpen(false)
   }, [location.pathname])
 
-  const sections = [
-    { label: 'OPERATIONS', items: [
-      { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { name: 'Forecast', href: '/forecast', icon: LineChart },
-      { name: 'Plan Generator', href: '/plan', icon: Zap },
-      { name: 'Proposals', href: '/proposals', icon: List },
-      { name: 'Approval Flow', href: '/approval', icon: ClipboardCheck },
-      { name: 'Map View', href: '/map', icon: MapIcon },
-    ]},
-    { label: 'ANALYTICS', items: [
-      { name: 'Grid Analytics', href: '/grid', icon: Activity },
-      { name: 'ROI Benchmark', href: '/roi', icon: IndianRupee },
-      { name: 'Baseline Compare', href: '/baseline', icon: GitCompareArrows },
-      { name: 'Community Score', href: '/community', icon: Users },
-      { name: 'Load Alerts', href: '/alerts', icon: AlertTriangle },
-      { name: 'Slot Booking', href: '/booking', icon: Calendar },
-    ]},
-    { label: 'RESEARCH', items: [
-      { name: 'RL Scheduling', href: '/rl', icon: Brain },
-      { name: 'Solar Synergy', href: '/solar', icon: Sun },
-      { name: 'V2G Degradation', href: '/v2g', icon: Battery },
-      { name: 'GNN Placement', href: '/gnn', icon: Network },
-      { name: 'PINN Forecast', href: '/pinn', icon: FlaskConical },
-    ]},
+  const handleLogout = () => {
+    logout()
+    setIsSidebarOpen(false)
+    navigate('/')
+  }
+
+  const PUBLIC_ROUTES = [
+    '/ev-catalog', '/ev-compare', '/news',
+    '/guides', '/pass', '/stories', '/about',
+    '/models', '/ai-lab'
   ]
+
+  // /partner is public for guests and EV drivers, but managers get the internal portal page
+  // /pass is always public showcasing Ecopass product info across all roles
+  const isPublicPage = 
+    PUBLIC_ROUTES.includes(location.pathname) ||
+    (location.pathname === '/partner' && role !== 'station_manager')
 
   if (isLanding) {
     return (
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-      </Routes>
+      <>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+        </Routes>
+        <LoginModal />
+      </>
     )
   }
 
+  if (isPublicPage) {
+    return (
+      <PublicLayout>
+        <Routes>
+          <Route path="/ev-catalog" element={<EVCatalog />} />
+          <Route path="/ev-compare" element={<EVComparator />} />
+          <Route path="/news" element={<EVNewsHub />} />
+          <Route path="/guides" element={<EVKnowledgeCenter />} />
+          <Route path="/pass" element={<ChargeSensePass />} />
+          <Route path="/partner" element={<BecomePartner />} />
+          <Route path="/stories" element={<QuickBites />} />
+          <Route path="/about" element={<AboutChargeSense />} />
+          <Route path="/models" element={<AIModelsHub />} />
+          <Route path="/ai-lab" element={<AIModelsHub />} />
+        </Routes>
+      </PublicLayout>
+    )
+  }
+
+  // Define Sections dynamically strictly based on active user role
+  const getSections = () => {
+    if (role === 'user') {
+      return [
+        {
+          label: 'EV DRIVER SERVICES',
+          items: [
+            { name: 'Nearest Stations & Map', href: '/user/nearest', icon: Compass },
+            { name: 'Book Charging Slot', href: '/booking', icon: Calendar },
+            { name: 'Ecopass Smart Card', href: '/user/pass', icon: CreditCard },
+            { name: 'My Passes & Tax Invoices', href: '/user/bookings', icon: ZapIcon },
+            { name: 'MP Route Planner', href: '/route-planner', icon: Navigation },
+            { name: 'EV Accessories', href: '/accessories', icon: ShoppingBag },
+          ]
+        }
+      ]
+    }
+
+    return [
+      {
+        label: 'STATION OPERATIONS',
+        items: [
+          { name: 'Hub Dashboard', href: '/dashboard', icon: LayoutDashboard },
+          { name: 'Ecocharger Business & ROI', href: '/partner', icon: Building2 },
+          { name: '24h Feeder Forecast', href: '/forecast', icon: LineChart },
+          { name: 'Plan Expansion', href: '/plan', icon: Zap },
+          { name: 'My Stations Map', href: '/map', icon: MapIcon },
+          { name: 'Submit Proposals', href: '/proposals', icon: List },
+        ]
+      },
+      {
+        label: 'ANALYTICS & TELEMETRY',
+        items: [
+          { name: 'Grid Feeder Health', href: '/grid', icon: Activity },
+          { name: 'Station ROI Benchmark', href: '/roi', icon: IndianRupee },
+          { name: 'Community Score', href: '/community', icon: Users },
+          { name: 'Feeder Load Alerts', href: '/alerts', icon: AlertTriangle },
+        ]
+      },
+      {
+        label: 'RESEARCH & ALGORITHMS',
+        items: [
+          { name: 'RL Scheduling', href: '/rl', icon: Brain },
+          { name: 'Solar Synergy', href: '/solar', icon: Sun },
+          { name: 'V2G Degradation', href: '/v2g', icon: Battery },
+          { name: 'GNN Placement', href: '/gnn', icon: Network },
+          { name: 'PINN Forecast', href: '/pinn', icon: FlaskConical },
+        ]
+      }
+    ]
+  }
+
+  const sections = getSections()
+
+  const roleTheme = 
+    role === 'station_manager'
+      ? { badge: 'bg-purple-50 text-purple-700 border-purple-200', name: 'Station Manager' }
+      : { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', name: 'EV Driver' }
+
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-dark-900 text-slate-200 font-sans">
+    <div className="min-h-screen flex flex-col md:flex-row bg-white text-slate-800 font-sans">
       
       {/* Mobile Header Bar */}
-      <header className="flex md:hidden items-center justify-between px-4 py-3 bg-dark-800 border-b border-dark-600/50 relative z-30 shadow-md">
+      <header className="flex md:hidden items-center justify-between px-4 py-3 bg-white border-b border-slate-200 relative z-30 shadow-sm">
         <div className="flex items-center gap-2.5">
-          <div className="bg-brand/20 p-1.5 rounded-lg text-brand"><ZapIcon size={18} /></div>
+          <div className="bg-emerald-50 p-1.5 rounded-lg text-emerald-600"><ZapIcon size={18} /></div>
           <div>
-            <h1 className="font-bold text-sm text-white tracking-wide">ChargeSense AI</h1>
-            <p className="text-[9px] text-brand font-medium">MPPKVVCL · Indore</p>
+            <h1 className="font-bold text-sm text-slate-900 tracking-wide">ChargeSense AI</h1>
+            <p className="text-[9px] text-emerald-600 font-medium">MPPKVVCL · Indore</p>
           </div>
         </div>
-        <button 
-          onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-          className="p-1.5 bg-dark-700 hover:bg-dark-600 text-slate-200 rounded-lg border border-dark-600/50 transition-colors"
-        >
-          {isSidebarOpen ? <X size={18} /> : <Menu size={18} />}
-        </button>
+        
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleLogout}
+            title="Log Out"
+            className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-600 border border-red-200 flex items-center gap-1 transition-colors"
+          >
+            <LogOut size={13} />
+            <span className="text-[10px] font-bold">Logout</span>
+          </button>
+
+          <button 
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-200 transition-colors"
+          >
+            {isSidebarOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
+        </div>
       </header>
 
-      {/* Dimmed Overlay Backdrop for Mobile when Sidebar is open */}
+      {/* Dimmed Overlay Backdrop for Mobile */}
       {isSidebarOpen && (
         <div 
-          className="fixed inset-0 bg-black/60 z-40 md:hidden transition-opacity"
+          className="fixed inset-0 bg-black/40 z-40 md:hidden transition-opacity"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar Drawer */}
       <aside className={clsx(
-        "bg-dark-800 border-r border-dark-600/50 flex flex-col shadow-2xl shrink-0 transition-transform duration-300 ease-in-out",
-        "fixed inset-y-0 left-0 z-50 w-60 md:relative md:translate-x-0 md:flex",
+        "bg-white border-r border-slate-200 flex flex-col shadow-sm shrink-0 transition-transform duration-300 ease-in-out",
+        "fixed inset-y-0 left-0 z-50 w-64 md:relative md:translate-x-0 md:flex",
         isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
       )}>
-        <div className="p-5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-brand/20 p-2 rounded-lg text-brand"><ZapIcon size={22} /></div>
+        {/* Brand Header */}
+        <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-3">
+            <div className="bg-emerald-50 p-2 rounded-xl text-emerald-600"><ZapIcon size={20} /></div>
             <div>
-              <h1 className="font-bold text-base text-white tracking-wide">ChargeSense AI</h1>
-              <p className="text-[10px] text-brand font-medium">MPPKVVCL · Indore</p>
+              <h1 className="font-bold text-sm text-slate-900 tracking-wide">ChargeSense AI</h1>
+              <p className="text-[10px] text-emerald-600 font-semibold">MPPKVVCL · Indore</p>
             </div>
-          </div>
+          </Link>
           <button 
             onClick={() => setIsSidebarOpen(false)}
-            className="md:hidden p-1.5 bg-dark-700 hover:bg-dark-600 text-slate-400 hover:text-white rounded-md transition-colors"
+            className="md:hidden p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 rounded-md transition-colors"
           >
             <X size={16} />
           </button>
         </div>
 
-        <nav className="flex-1 px-3 py-2 space-y-4 overflow-y-auto">
+        {/* Authenticated User Profile Card */}
+        <div className="p-3 border-b border-slate-200 bg-slate-50/50">
+          <div className="p-3 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                  <User size={16} className="text-emerald-700" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 truncate">{user?.name}</div>
+                  <div className="text-[10px] text-slate-500 truncate">{user?.email}</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+              <span className={`text-[9px] px-2 py-0.5 rounded-full border font-bold uppercase ${roleTheme.badge}`}>
+                {roleTheme.name}
+              </span>
+
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-[11px] font-bold transition-all"
+                title="Log out and return to landing page"
+              >
+                <LogOut size={12} />
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Dynamic Navigation */}
+        <nav className="flex-1 px-3 py-3 space-y-4 overflow-y-auto">
           {sections.map(section => (
             <div key={section.label}>
-              <div className="text-[10px] font-semibold text-slate-500 tracking-wider px-3 mb-1.5">{section.label}</div>
+              <div className="text-[10px] font-bold text-slate-400 tracking-wider px-3 mb-1.5">{section.label}</div>
               <div className="space-y-0.5">
                 {section.items.map(item => {
                   const isActive = location.pathname === item.href
                   return (
                     <Link key={item.name} to={item.href} className={clsx(
-                      'flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-200',
-                      isActive ? 'bg-brand/10 text-brand border border-brand/20' : 'text-slate-400 hover:text-slate-200 hover:bg-dark-700/50'
+                      'flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold transition-all duration-200',
+                      isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     )}>
-                      <item.icon size={16} className={clsx(isActive ? 'text-brand' : 'text-slate-500')} />
+                      <item.icon size={16} className={clsx(isActive ? 'text-emerald-600' : 'text-slate-400')} />
                       {item.name}
                     </Link>
                   )
@@ -139,43 +438,115 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="p-3 border-t border-dark-600/50 font-medium">
-          <Link to="/" className="flex items-center gap-2 px-3 py-2 text-slate-400 hover:text-brand hover:bg-brand/5 rounded-lg text-xs transition-colors">
-            <ZapIcon size={12} />
-            <span>View 3D Landing Page</span>
-          </Link>
-          <div className="text-[10px] text-slate-500 text-center mt-2">MPPKVVCL · Indore Grid</div>
+        {/* Bottom Footer Actions */}
+        <div className="p-3 border-t border-slate-200 font-medium space-y-1">
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-xs font-bold border border-red-200 transition-colors"
+          >
+            <LogOut size={13} />
+            <span>Log Out of Portal</span>
+          </button>
+          <div className="text-[10px] text-slate-400 text-center pt-1">MPPKVVCL · Indore Smart Grid</div>
         </div>
       </aside>
 
-      <main className="flex-1 flex flex-col relative overflow-hidden">
-        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full bg-brand/10 blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] rounded-full bg-blue-500/5 blur-[120px] pointer-events-none" />
+      {/* Main Content Area */}
+      <main className="flex-1 flex flex-col relative overflow-hidden bg-white">
+        
+        {/* Top Header Bar for Desktop - Ecogears Styled */}
+        <div className="hidden md:flex items-center justify-between px-8 py-3 border-b border-slate-200 bg-white/95 backdrop-blur-md relative z-20 shadow-sm">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3 text-xs text-slate-500">
+              <span className="flex items-center gap-1.5 font-bold text-slate-900">
+                <MapPin size={14} className="text-emerald-600" /> Indore Smart Grid Node
+              </span>
+              <span className="text-slate-300">•</span>
+              <span className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1.5 font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> 30 MPPKVVCL Feeders Live
+              </span>
+            </div>
+
+            <div className="h-4 w-[1px] bg-slate-200" />
+
+            <Link
+              to="/"
+              className="text-xs text-slate-500 hover:text-emerald-700 flex items-center gap-1 font-semibold transition-colors"
+              title="Visit Main Public Website"
+            >
+              <span>Explore Main Website</span>
+              <ArrowRight size={12} />
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 px-3.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+              <div className="w-6 h-6 rounded-full bg-emerald-100 flex items-center justify-center">
+                <User size={12} className="text-emerald-700" />
+              </div>
+              <span className="text-slate-900 font-bold">{user?.name}</span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${roleTheme.badge}`}>
+                {roleTheme.name}
+              </span>
+            </div>
+
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-xl text-xs font-bold transition-all shadow-sm"
+              title="Log out and return to landing page"
+            >
+              <LogOut size={13} />
+              <span>Logout</span>
+            </button>
+          </div>
+        </div>
+
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 relative z-10">
           <div className="max-w-7xl mx-auto">
             <Routes>
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/forecast" element={<Forecast />} />
-              <Route path="/plan" element={<PlanGenerator />} />
-              <Route path="/proposals" element={<ProposalsList />} />
-              <Route path="/approval" element={<ApprovalWorkflow />} />
-              <Route path="/map" element={<MapViewer />} />
-              <Route path="/grid" element={<GridAnalytics />} />
-              <Route path="/roi" element={<ROIBenchmark />} />
-              <Route path="/baseline" element={<BaselineComparison />} />
-              <Route path="/community" element={<CommunityScore />} />
-              <Route path="/alerts" element={<LoadSheddingAlerts />} />
+              {/* EV Driver Routes */}
+              <Route path="/user/nearest" element={role === 'user' ? <UserNearestStations /> : <Navigate to="/dashboard" replace />} />
               <Route path="/booking" element={<SlotBooking />} />
-              <Route path="/rl" element={<RLScheduling />} />
-              <Route path="/solar" element={<SolarSynergy />} />
-              <Route path="/v2g" element={<V2GDegradation />} />
-              <Route path="/gnn" element={<GNNPlacement />} />
-              <Route path="/pinn" element={<PINNForecast />} />
+              <Route path="/user/pass" element={role === 'user' ? <UserEcoPassCard /> : <Navigate to="/dashboard" replace />} />
+              <Route path="/user/bookings" element={role === 'user' ? <UserBookings /> : <Navigate to="/dashboard" replace />} />
+              <Route path="/route-planner" element={role === 'user' ? <EVJourneyPlanner /> : <Navigate to="/dashboard" replace />} />
+              <Route path="/accessories" element={role === 'user' ? <EVAccessories /> : <Navigate to="/dashboard" replace />} />
+              <Route path="/map" element={role === 'user' ? <UserNearestStations /> : <MapViewer />} />
+
+              {/* Station Manager Routes */}
+              <Route path="/dashboard" element={role === 'station_manager' ? <Dashboard /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/forecast" element={role === 'station_manager' ? <Forecast /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/partner" element={role === 'station_manager' ? <ManagerEcochargerROI /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/plan" element={role === 'station_manager' ? <PlanGenerator /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/proposals" element={role === 'station_manager' ? <ProposalsList /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/grid" element={role === 'station_manager' ? <GridAnalytics /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/roi" element={role === 'station_manager' ? <ROIBenchmark /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/community" element={role === 'station_manager' ? <CommunityScore /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/alerts" element={role === 'station_manager' ? <LoadSheddingAlerts /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/approval" element={role === 'station_manager' ? <ApprovalWorkflow /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/baseline" element={role === 'station_manager' ? <BaselineComparison /> : <Navigate to="/user/nearest" replace />} />
+
+              {/* Research Models & AI Hub */}
+              <Route path="/models" element={<AIModelsHub />} />
+              <Route path="/ai-lab" element={<AIModelsHub />} />
+              <Route path="/rl" element={role === 'station_manager' ? <RLScheduling /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/solar" element={role === 'station_manager' ? <SolarSynergy /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/v2g" element={role === 'station_manager' ? <V2GDegradation /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/gnn" element={role === 'station_manager' ? <GNNPlacement /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/pinn" element={role === 'station_manager' ? <PINNForecast /> : <Navigate to="/user/nearest" replace />} />
+
+              {/* Fallback Dynamic Redirection */}
+              <Route path="*" element={<Navigate to={role === 'user' ? '/user/nearest' : '/dashboard'} replace />} />
             </Routes>
           </div>
         </div>
+
         <GeminiChat />
       </main>
+
+      {/* Clerk Login & Role Selection Modal */}
+      <LoginModal />
+
     </div>
   )
 }

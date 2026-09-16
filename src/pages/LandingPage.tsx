@@ -1,9 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Zap, ShieldAlert, Cpu, Sparkles, Database, BarChart3, ChevronRight, Play, RotateCcw, AlertOctagon, SunDim } from 'lucide-react'
+import { 
+  Zap, ShieldAlert, Cpu, Sparkles, Database, BarChart3, ChevronRight, 
+  RotateCcw, AlertOctagon, SunDim, Car, Building2, Shield, User,
+  ArrowRight, KeyRound, MapPin, CheckCircle2, Compass, Newspaper,
+  Layers, Navigation, BookOpen, CreditCard, ShoppingBag, Flame,
+  Search, ArrowLeftRight, Check, Star, IndianRupee, ExternalLink, ArrowDown, Brain
+} from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 
-// Define 3D Node interface
 interface Node3D {
   x: number
   y: number
@@ -18,16 +24,11 @@ interface Node3D {
 
 export default function LandingPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const navigate = useNavigate()
+  const { user, role, openLoginModal, quickLogin } = useAuth()
   
-  // Custom Controls for 3D simulation
   const [rotationSpeed, setRotationSpeed] = useState<number>(1.2)
-  const [gridLoad, setGridLoad] = useState<number>(45) // peak load in %
-  const [stationDensity, setStationDensity] = useState<number>(30) // number of stations
-  const [activeTab, setActiveTab] = useState<'network' | 'flows' | 'metrics'>('network')
-  const [alertMode, setAlertMode] = useState<boolean>(false)
-  const [selectedNode, setSelectedNode] = useState<Node3D | null>(null)
-
-  // Interactive Stats Counter
+  const [stationDensity, setStationDensity] = useState<number>(26)
   const [counters, setCounters] = useState({ stations: 0, capacity: 0, proposals: 0, savings: 0 })
 
   useEffect(() => {
@@ -42,7 +43,7 @@ export default function LandingPage() {
     return () => clearInterval(interval)
   }, [])
 
-  // 3D Canvas Rendering Loop
+  // 3D Canvas Rendering Loop (Clean Light Background)
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -53,7 +54,6 @@ export default function LandingPage() {
     let width = canvas.width = canvas.offsetWidth
     let height = canvas.height = canvas.offsetHeight
     
-    // Listen to resize
     const handleResize = () => {
       if (!canvas) return
       width = canvas.width = canvas.offsetWidth
@@ -61,13 +61,11 @@ export default function LandingPage() {
     }
     window.addEventListener('resize', handleResize)
 
-    // Generate 3D nodes
     const nodes: Node3D[] = []
     const nodeCount = stationDensity
     const types: ('substation' | 'charging' | 'solar')[] = ['substation', 'charging', 'solar']
     const statuses: ('optimal' | 'warning' | 'critical')[] = ['optimal', 'warning', 'critical']
 
-    // Indore grid names
     const names = [
       'Vijay Nagar Smart Hub', 'Palasia EV Station', 'Super Corridor Giga Hub',
       'Rajwada MPPKVVCL Node', 'Chappan Dukan Power Link', 'Bhawarkua BRTS Charger',
@@ -79,237 +77,113 @@ export default function LandingPage() {
     ]
 
     for (let i = 0; i < nodeCount; i++) {
-      const theta = Math.random() * Math.PI * 2
-      const phi = Math.acos((Math.random() * 2) - 1)
-      const radius = 180 + Math.random() * 30 // size of sphere
+      const theta = Math.acos(1 - 2 * (i + 0.5) / nodeCount)
+      const phi = Math.PI * (1 + Math.sqrt(5)) * (i + 0.5)
+      const radius = 160 + Math.sin(i * 3) * 15
 
-      const x = radius * Math.sin(phi) * Math.cos(theta)
-      const y = radius * Math.sin(phi) * Math.sin(theta)
-      const z = radius * Math.cos(phi)
+      const x = radius * Math.sin(theta) * Math.cos(phi)
+      const y = radius * Math.sin(theta) * Math.sin(phi)
+      const z = radius * Math.cos(theta)
 
       nodes.push({
         x, y, z,
-        baseX: x,
-        baseY: y,
-        baseZ: z,
-        label: names[i % names.length] || `MPPKVVCL Node-${i}`,
-        type: types[i % 3],
-        status: alertMode && i % 4 === 0 ? 'critical' : statuses[i % 3 === 0 ? 1 : 0]
+        baseX: x, baseY: y, baseZ: z,
+        label: names[i % names.length],
+        type: types[i % types.length],
+        status: statuses[i % statuses.length],
       })
     }
 
-    // Camera angles
-    let rx = 0.5
-    let ry = 0.5
-    let targetRx = 0.5
-    let targetRy = 0.5
-    
-    // Mouse Interaction
+    let angleX = 0.2
+    let angleY = 0.2
+
     let isDragging = false
-    let startX = 0
-    let startY = 0
+    let lastMouseX = 0
+    let lastMouseY = 0
 
-    const handleMouseDown = (e: MouseEvent) => {
+    const onMouseDown = (e: MouseEvent) => {
       isDragging = true
-      startX = e.clientX
-      startY = e.clientY
+      lastMouseX = e.clientX
+      lastMouseY = e.clientY
     }
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!isDragging) {
-        // Hover detection
-        const rect = canvas.getBoundingClientRect()
-        const mouseX = e.clientX - rect.left
-        const mouseY = e.clientY - rect.top
-        
-        let foundNode: Node3D | null = null
-        let minDist = 15
-
-        nodes.forEach(node => {
-          const cosX = Math.cos(rx), sinX = Math.sin(rx)
-          const cosY = Math.cos(ry), sinY = Math.sin(ry)
-
-          // Rotate Y
-          const x1 = node.x * cosY - node.z * sinY
-          const z1 = node.z * cosY + node.x * sinY
-          // Rotate X
-          const y2 = node.y * cosX - z1 * sinX
-          const z2 = z1 * cosX + node.y * sinX
-
-          const fov = 400
-          const scale = fov / (fov + z2)
-          const projX = width / 2 + x1 * scale
-          const projY = height / 2 + y2 * scale
-
-          const dist = Math.hypot(projX - mouseX, projY - mouseY)
-          if (dist < minDist) {
-            minDist = dist
-            foundNode = node
-          }
-        })
-        setSelectedNode(foundNode)
-        return
-      }
-      
-      const dx = e.clientX - startX
-      const dy = e.clientY - startY
-      targetRy += dx * 0.005
-      targetRx += dy * 0.005
-      startX = e.clientX
-      startY = e.clientY
+    const onMouseMove = (e: MouseEvent) => {
+      if (!isDragging) return
+      const dx = e.clientX - lastMouseX
+      const dy = e.clientY - lastMouseY
+      angleY += dx * 0.005
+      angleX += dy * 0.005
+      lastMouseX = e.clientX
+      lastMouseY = e.clientY
     }
+    const onMouseUp = () => { isDragging = false }
 
-    const handleMouseUp = () => {
-      isDragging = false
-    }
+    canvas.addEventListener('mousedown', onMouseDown)
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup', onMouseUp)
 
-    canvas.addEventListener('mousedown', handleMouseDown)
-    canvas.addEventListener('mousemove', handleMouseMove)
-    window.addEventListener('mouseup', handleMouseUp)
-
-    // Render loop
     const render = () => {
       ctx.clearRect(0, 0, width, height)
-      
-      // Auto rotation
       if (!isDragging) {
-        targetRy += 0.002 * rotationSpeed
+        angleY += 0.004 * rotationSpeed
+        angleX += 0.002 * rotationSpeed
       }
 
-      // Smooth camera interpolation
-      rx += (targetRx - rx) * 0.1
-      ry += (targetRy - ry) * 0.1
+      const cosY = Math.cos(angleY), sinY = Math.sin(angleY)
+      const cosX = Math.cos(angleX), sinX = Math.sin(angleX)
+      const fov = 400
+      const cx = width / 2
+      const cy = height / 2
 
-      const cosX = Math.cos(rx), sinX = Math.sin(rx)
-      const cosY = Math.cos(ry), sinY = Math.sin(ry)
-
-      // Project all nodes
-      const projected = nodes.map(node => {
-        // Rotate around Y
-        const x1 = node.x * cosY - node.z * sinY
-        const z1 = node.z * cosY + node.x * sinY
-
-        // Rotate around X
-        const y2 = node.y * cosX - z1 * sinX
-        const z2 = z1 * cosX + node.y * sinX
-
-        // Perspective projection
-        const fov = 450
-        const scale = fov / (fov + z2)
-        const projX = width / 2 + x1 * scale
-        const projY = height / 2 + y2 * scale
-
+      const projected = nodes.map(n => {
+        let x1 = n.baseX * cosY - n.baseZ * sinY
+        let z1 = n.baseZ * cosY + n.baseX * sinY
+        let y1 = n.baseY * cosX - z1 * sinX
+        let z2 = z1 * cosX + n.baseY * sinX
+        const scale = fov / (fov + z2 + 250)
         return {
-          ...node,
-          projX,
-          projY,
-          depth: z2,
-          scale
+          node: n,
+          px: cx + x1 * scale,
+          py: cy + y1 * scale,
+          scale,
+          z: z2
         }
       })
 
-      // Sort by depth (painter's algorithm)
-      projected.sort((a, b) => b.depth - a.depth)
+      projected.sort((a, b) => b.z - a.z)
 
-      // Draw grid connections/links
-      ctx.lineWidth = 0.5
+      // Draw connections
+      ctx.lineWidth = 1.0
       for (let i = 0; i < projected.length; i++) {
         for (let j = i + 1; j < projected.length; j++) {
-          const n1 = projected[i]
-          const n2 = projected[j]
-          
-          // Connect nodes that are close to each other in 3D base space
-          const dx = n1.baseX - n2.baseX
-          const dy = n1.baseY - n2.baseY
-          const dz = n1.baseZ - n2.baseZ
-          const dist3D = Math.sqrt(dx*dx + dy*dy + dz*dz)
-
-          if (dist3D < 160) {
-            const alpha = Math.max(0, (160 - dist3D) / 160) * 0.35
-            
-            // Grid load color shifts
-            if (alertMode && (i % 3 === 0 || j % 3 === 0)) {
-              ctx.strokeStyle = `rgba(239, 68, 68, ${alpha * 0.8})` // Red grid pulse
-              ctx.lineWidth = 1.2
-            } else if (gridLoad > 75) {
-              ctx.strokeStyle = `rgba(249, 115, 22, ${alpha * 0.6})` // Orange high load
-            } else {
-              ctx.strokeStyle = `rgba(16, 185, 129, ${alpha * 0.4})` // Green optimal
-            }
-
+          const p1 = projected[i]
+          const p2 = projected[j]
+          const dist = Math.hypot(p1.px - p2.px, p1.py - p2.py)
+          if (dist < 90) {
+            const alpha = (1 - dist / 90) * 0.35 * Math.min(p1.scale, p2.scale)
+            ctx.strokeStyle = `rgba(16, 185, 129, ${alpha})`
             ctx.beginPath()
-            ctx.moveTo(n1.projX, n1.projY)
-            ctx.lineTo(n2.projX, n2.projY)
+            ctx.moveTo(p1.px, p1.py)
+            ctx.lineTo(p2.px, p2.py)
             ctx.stroke()
-
-            // Draw micro particles moving along connections
-            if (activeTab === 'flows' || alertMode) {
-              const time = Date.now() * 0.001
-              const flowSpeed = alertMode ? 3.0 : (gridLoad / 30)
-              const particleRatio = ((time * flowSpeed) % 1)
-              const px = n1.projX + (n2.projX - n1.projX) * particleRatio
-              const py = n1.projY + (n2.projY - n1.projY) * particleRatio
-
-              ctx.fillStyle = alertMode ? '#ef4444' : '#10b981'
-              ctx.beginPath()
-              ctx.arc(px, py, 2 * n1.scale, 0, Math.PI * 2)
-              ctx.fill()
-            }
           }
         }
       }
 
       // Draw nodes
-      projected.forEach(node => {
-        const size = (node.type === 'substation' ? 7 : 5) * node.scale
-        if (size <= 0) return
+      projected.forEach(p => {
+        const radius = Math.max(3, 6 * p.scale)
+        ctx.beginPath()
+        ctx.arc(p.px, p.py, radius, 0, Math.PI * 2)
 
-        // Glow effect
-        ctx.shadowBlur = node.status === 'critical' ? 12 : 6
-        ctx.shadowColor = node.status === 'critical' 
-          ? '#ef4444' 
-          : node.type === 'solar' 
-            ? '#38bdf8' 
-            : '#10b981'
-
-        // Determine node base color
-        if (node.status === 'critical') {
-          ctx.fillStyle = '#ef4444'
-        } else if (node.type === 'solar') {
-          ctx.fillStyle = '#38bdf8'
-        } else if (node.type === 'substation') {
-          ctx.fillStyle = '#10b981'
+        if (p.node.type === 'substation') {
+          ctx.fillStyle = '#059669' // Emerald
+        } else if (p.node.type === 'solar') {
+          ctx.fillStyle = '#D97706' // Amber
         } else {
-          ctx.fillStyle = '#8b5cf6'
+          ctx.fillStyle = '#0891B2' // Cyan
         }
 
-        ctx.beginPath()
-        ctx.arc(node.projX, node.projY, size, 0, Math.PI * 2)
         ctx.fill()
-        
-        ctx.shadowBlur = 0 // Reset glow
-
-        // Draw ring around node
-        ctx.strokeStyle = ctx.fillStyle
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.arc(node.projX, node.projY, size * 1.6, 0, Math.PI * 2)
-        ctx.stroke()
-
-        // Label if selected/hovered
-        const isHovered = selectedNode && selectedNode.label === node.label
-        if (isHovered) {
-          ctx.fillStyle = '#ffffff'
-          ctx.font = '10px sans-serif'
-          ctx.fillText(node.label, node.projX + size * 2.2, node.projY + 3)
-          
-          // Draw connecting dot line to tooltip
-          ctx.strokeStyle = 'rgba(255,255,255,0.4)'
-          ctx.beginPath()
-          ctx.moveTo(node.projX, node.projY)
-          ctx.lineTo(node.projX + size * 1.8, node.projY)
-          ctx.stroke()
-        }
       })
 
       animationId = requestAnimationFrame(render)
@@ -320,320 +194,659 @@ export default function LandingPage() {
     return () => {
       cancelAnimationFrame(animationId)
       window.removeEventListener('resize', handleResize)
-      canvas.removeEventListener('mousedown', handleMouseDown)
-      canvas.removeEventListener('mousemove', handleMouseMove)
-      window.removeEventListener('mouseup', handleMouseUp)
+      canvas.removeEventListener('mousedown', onMouseDown)
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mouseup', onMouseUp)
     }
-  }, [rotationSpeed, gridLoad, stationDensity, activeTab, alertMode, selectedNode])
+  }, [rotationSpeed, stationDensity])
+
+  const quickEnter = (targetRole: 'user' | 'station_manager') => {
+    if (targetRole === 'user') {
+      quickLogin('user_driver')
+      navigate('/user/nearest')
+    } else {
+      quickLogin('manager_vijay')
+      navigate('/dashboard')
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-[#070b13] text-slate-100 flex flex-col relative overflow-hidden font-sans w-full">
-      {/* Decorative Gradients */}
-      <div className="absolute top-[-25%] left-[-20%] w-[60%] h-[60%] rounded-full bg-brand/10 blur-[130px] pointer-events-none" />
-      <div className="absolute bottom-[-15%] right-[-10%] w-[50%] h-[50%] rounded-full bg-purple-500/10 blur-[130px] pointer-events-none animate-pulse" />
-      <div className="absolute top-[30%] right-[10%] w-[40%] h-[40%] rounded-full bg-blue-500/5 blur-[120px] pointer-events-none" />
+    <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-emerald-500 selection:text-white overflow-x-hidden">
+      
+      {/* ── Single-Line Clean Navigation Header ── */}
+      <header className="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          {/* Logo & Brand */}
+          <Link to="/" className="flex items-center gap-2.5 group shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+              <Zap className="w-4 h-4 text-white fill-white" />
+            </div>
+            <div>
+              <div className="font-extrabold text-base text-slate-900 tracking-tight">
+                ChargeSense <span className="text-emerald-600">AI</span>
+              </div>
+              <div className="text-[9px] text-slate-400 font-semibold tracking-widest uppercase leading-none">MPPKVVCL Smart Grid</div>
+            </div>
+          </Link>
 
-      {/* Grid Pattern overlay */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#1f293708_1px,transparent_1px),linear-gradient(to_bottom,#1f293708_1px,transparent_1px)] bg-[size:4rem_4rem] pointer-events-none" />
+          {/* Navigation Links - Single Row */}
+          <nav className="hidden xl:flex items-center gap-1">
+            {[
+              { label: 'EV News', href: '/news', Icon: Newspaper },
+              { label: 'EV Catalog', href: '/ev-catalog', Icon: Car },
+              { label: 'Compare EVs', href: '/ev-compare', Icon: ArrowLeftRight },
+              { label: 'EV Guides', href: '/guides', Icon: BookOpen },
+              { label: 'Ecopass Card', href: '/pass', Icon: CreditCard },
+              { label: 'Web Stories', href: '/stories', Icon: Sparkles },
+              { label: 'AI Models & Research', href: '/models', Icon: Brain },
+            ].map(item => (
+              <Link
+                key={item.label}
+                to={item.href}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all"
+              >
+                <item.Icon className="w-3.5 h-3.5 flex-shrink-0" />
+                {item.label}
+              </Link>
+            ))}
+          </nav>
 
-      {/* Top Navigation */}
-      <header className="relative z-30 px-4 sm:px-8 py-4 sm:py-6 border-b border-dark-600/30 backdrop-blur-md bg-dark-900/40 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="bg-brand/20 p-2.5 rounded-xl text-brand border border-brand/20 shadow-[0_0_15px_rgba(16,185,129,0.3)]">
-            <Zap size={22} className="animate-pulse" />
-          </div>
-          <div>
-            <h1 className="font-extrabold text-lg tracking-wider text-white bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-brand">
-              ChargeSense AI
-            </h1>
-            <p className="text-[10px] text-brand font-semibold tracking-widest uppercase">Smart MPPKVVCL Grid Coordinator</p>
+          {/* Right Action Button - Leads to Directed Role Portals at Bottom */}
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href="#portals"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-sm"
+            >
+              <span>Role Portals</span>
+              <ArrowDown className="w-3.5 h-3.5 text-emerald-400" />
+            </a>
           </div>
         </div>
 
-        <div className="flex items-center gap-6">
-          <div className="hidden md:flex gap-6 text-sm text-slate-400 font-medium">
-            <button onClick={() => setActiveTab('network')} className={`transition-colors hover:text-white ${activeTab === 'network' ? 'text-brand border-b-2 border-brand pb-1' : ''}`}>3D Grid Topology</button>
-            <button onClick={() => setActiveTab('flows')} className={`transition-colors hover:text-white ${activeTab === 'flows' ? 'text-brand border-b-2 border-brand pb-1' : ''}`}>Energy Flows</button>
-            <button onClick={() => setAlertMode(!alertMode)} className={`transition-colors flex items-center gap-1.5 hover:text-red-400 ${alertMode ? 'text-red-400 font-bold' : ''}`}>
-              <ShieldAlert size={14} />
-              Simulate Load-Shedding Alert
-            </button>
-          </div>
-          <Link
-            to="/dashboard"
-            className="flex items-center gap-2 px-5 py-2.5 bg-brand text-white font-semibold rounded-xl text-sm hover:bg-brand-light transition-all duration-300 shadow-[0_0_20px_rgba(16,185,129,0.4)] hover:shadow-[0_0_25px_rgba(16,185,129,0.6)] hover:scale-105"
-          >
-            Enter Platform
-            <ChevronRight size={15} />
-          </Link>
+        {/* Responsive Horizontal Nav bar for screens below XL */}
+        <div className="xl:hidden border-t border-slate-100 px-4 py-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none bg-slate-50/50">
+          {[
+            { label: 'EV News', href: '/news', Icon: Newspaper },
+            { label: 'EV Catalog', href: '/ev-catalog', Icon: Car },
+            { label: 'Compare EVs', href: '/ev-compare', Icon: ArrowLeftRight },
+            { label: 'EV Guides', href: '/guides', Icon: BookOpen },
+            { label: 'Ecopass Card', href: '/pass', Icon: CreditCard },
+            { label: 'Web Stories', href: '/stories', Icon: Sparkles },
+            { label: 'AI Models & Research', href: '/models', Icon: Brain },
+          ].map(item => (
+            <Link
+              key={item.label}
+              to={item.href}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap text-slate-600 hover:text-slate-900 bg-white border border-slate-200 transition-all"
+            >
+              <item.Icon className="w-3 h-3 flex-shrink-0" />
+              {item.label}
+            </Link>
+          ))}
         </div>
       </header>
 
-      {/* Main Hero & Simulation Section */}
-      <div className="flex-1 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 p-8 relative z-20">
-        
-        {/* Left Hand: Hero Title & Controls */}
-        <div className="lg:col-span-5 flex flex-col justify-center space-y-8 pr-4">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand/10 border border-brand/20 text-brand text-xs font-semibold shadow-inner">
-              <Sparkles size={14} className="animate-spin text-brand" />
-              <span>Indore Smart EV Grid Platform</span>
-            </div>
-            
-            <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight text-white leading-tight">
-              Intelligent Grid Placement &
-              <span className="block mt-2 text-transparent bg-clip-text bg-gradient-to-r from-brand via-brand-light to-blue-400">
-                EV Synergy Optimization
-              </span>
-            </h2>
 
-            <p className="text-slate-400 text-sm leading-relaxed max-w-lg">
-              MPPKVVCL's next-gen grid coordinator powered by GNN node evaluation, PINN capacity forecasting, real-time reinforcement slot scheduling, and robust quota-failover Gemini flash reasoning.
-            </p>
-          </div>
-
-          {/* Quick Real-Time Counters */}
-          <div className="grid grid-cols-2 gap-4 max-w-md">
-            <div className="glass-panel p-4 border border-dark-600/40 rounded-xl relative overflow-hidden">
-              <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Reinforced Nodes</div>
-              <div className="text-2xl font-black text-white mt-1">{counters.stations}+</div>
-              <div className="text-[10px] text-brand font-medium mt-1">Real-time scheduling</div>
-            </div>
-            <div className="glass-panel p-4 border border-dark-600/40 rounded-xl relative overflow-hidden">
-              <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Grid Headroom</div>
-              <div className="text-2xl font-black text-white mt-1">{(counters.capacity/1000).toFixed(1)} MW</div>
-              <div className="text-[10px] text-blue-400 font-medium mt-1">Real-time headroom monitoring</div>
-            </div>
-            <div className="glass-panel p-4 border border-dark-600/40 rounded-xl relative overflow-hidden">
-              <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">AI Proposals Staged</div>
-              <div className="text-2xl font-black text-white mt-1">{counters.proposals}</div>
-              <div className="text-[10px] text-purple-400 font-medium mt-1">Approved & evaluated</div>
-            </div>
-            <div className="glass-panel p-4 border border-dark-600/40 rounded-xl relative overflow-hidden">
-              <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">CO2 Mitigation</div>
-              <div className="text-2xl font-black text-white mt-1">{counters.savings} Tons</div>
-              <div className="text-[10px] text-emerald-400 font-medium mt-1">V2G / Solar offset</div>
-            </div>
-          </div>
-
-          {/* Canvas Simulation Control Panel */}
-          <div className="glass-panel p-5 border border-dark-600/50 rounded-2xl space-y-4 max-w-md bg-dark-900/60 backdrop-blur-lg">
-            <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 flex items-center gap-2">
-              <Cpu size={14} className="text-brand" />
-              Interactive 3D Grid Parameters
-            </h3>
-
-            <div className="space-y-3">
-              <div>
-                <div className="flex justify-between text-[11px] mb-1 text-slate-400">
-                  <span>3D Orbit Rotate Speed</span>
-                  <span className="text-brand font-medium">{rotationSpeed}x</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="3"
-                  step="0.1"
-                  value={rotationSpeed}
-                  onChange={e => setRotationSpeed(parseFloat(e.target.value))}
-                  className="w-full h-1 bg-dark-700 rounded-lg appearance-none cursor-pointer accent-brand"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[11px] mb-1 text-slate-400">
-                  <span>Active Grid Load (Simulation)</span>
-                  <span className={`${gridLoad > 75 ? 'text-orange-400 font-bold' : 'text-brand font-medium'}`}>{gridLoad}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="10"
-                  max="100"
-                  value={gridLoad}
-                  onChange={e => setGridLoad(parseInt(e.target.value))}
-                  className="w-full h-1 bg-dark-700 rounded-lg appearance-none cursor-pointer accent-brand"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[11px] mb-1 text-slate-400">
-                  <span>Station Placement Density</span>
-                  <span className="text-purple-400 font-medium">{stationDensity} Nodes</span>
-                </div>
-                <input
-                  type="range"
-                  min="10"
-                  max="50"
-                  value={stationDensity}
-                  onChange={e => setStationDensity(parseInt(e.target.value))}
-                  className="w-full h-1 bg-dark-700 rounded-lg appearance-none cursor-pointer accent-brand"
-                />
-              </div>
-            </div>
-
-            {/* Quick Actions */}
-            <div className="flex gap-2.5 pt-2">
-              <button
-                onClick={() => {
-                  setRotationSpeed(1.2)
-                  setGridLoad(45)
-                  setStationDensity(30)
-                  setAlertMode(false)
-                }}
-                className="flex-1 py-2 bg-dark-800 hover:bg-dark-700 text-slate-300 text-xs font-semibold rounded-xl transition-all border border-dark-600 flex items-center justify-center gap-1.5"
-              >
-                <RotateCcw size={12} />
-                Reset Grid
-              </button>
-              <button
-                onClick={() => setAlertMode(!alertMode)}
-                className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all border flex items-center justify-center gap-1.5 ${
-                  alertMode
-                    ? 'bg-red-500/20 text-red-400 border-red-500/40 shadow-[0_0_15px_rgba(239,68,68,0.2)]'
-                    : 'bg-dark-800 hover:bg-dark-700 text-slate-300 border-dark-600'
-                }`}
-              >
-                <AlertOctagon size={12} />
-                {alertMode ? 'Resolve Grid Alert' : 'Trigger Grid Alert'}
-              </button>
+      {/* 2. BREAKING EV NEWS TICKER */}
+      <div className="bg-emerald-50 border-b border-emerald-200/80 py-2.5 px-4 overflow-hidden">
+        <div className="max-w-7xl mx-auto flex items-center gap-3 text-xs">
+          <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-extrabold uppercase text-[10px] shrink-0 shadow-sm">
+            <Flame className="w-3 h-3 fill-white" /> EV FLASH
+          </span>
+          <div className="overflow-hidden whitespace-nowrap w-full">
+            <div className="inline-block animate-marquee text-slate-700 font-medium space-x-8">
+              <span>Tata Curvv EV crosses 15,000 unit deliveries across MP and India</span>
+              <span>•</span>
+              <span>Madhya Pradesh extends 100% Road Tax &amp; Registration waiver through 2028</span>
+              <span>•</span>
+              <span>Mahindra XEV 9e 79 kWh flagship test drives open in Indore</span>
+              <span>•</span>
+              <span>200 Net-Zero Solar EV Plazas commissioned by Indore Smart City Development</span>
+              <span>•</span>
+              <span>Fleet V2G trial delivers ₹4,200/mo extra income per electric cab in MP</span>
             </div>
           </div>
         </div>
-
-        {/* Right Hand: 3D Topology Visualization Canvas */}
-        <div className="lg:col-span-7 flex flex-col justify-center relative min-h-[450px] lg:min-h-0">
-          
-          {/* Glass Card Tooltip over Canvas */}
-          <AnimatePresence>
-            {selectedNode && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: -10 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                className="absolute top-4 left-4 z-30 p-4 w-72 glass-panel border border-dark-600/60 rounded-2xl shadow-2xl bg-dark-900/80 backdrop-blur-md"
-              >
-                <div className="flex justify-between items-start">
-                  <div>
-                    <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded-md ${
-                      selectedNode.type === 'substation' 
-                        ? 'bg-brand/20 text-brand' 
-                        : selectedNode.type === 'solar' 
-                          ? 'bg-blue-500/20 text-blue-400' 
-                          : 'bg-purple-500/20 text-purple-400'
-                    }`}>
-                      {selectedNode.type}
-                    </span>
-                    <h4 className="font-bold text-sm text-white mt-1.5">{selectedNode.label}</h4>
-                  </div>
-                  <span className={`w-2.5 h-2.5 rounded-full ${
-                    selectedNode.status === 'critical' 
-                      ? 'bg-red-500 animate-ping' 
-                      : selectedNode.status === 'warning' 
-                        ? 'bg-orange-500' 
-                        : 'bg-brand'
-                  }`} />
-                </div>
-                <div className="mt-3 pt-3 border-t border-dark-600/30 grid grid-cols-2 gap-2 text-[10px]">
-                  <div>
-                    <div className="text-slate-500">Live Grid Voltage</div>
-                    <div className="font-bold text-white mt-0.5">11.4 kV</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500">Available Headroom</div>
-                    <div className="font-bold text-brand mt-0.5">3.24 MW</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500">Node Load Factor</div>
-                    <div className="font-bold text-white mt-0.5">{(gridLoad + (selectedNode.label.length % 5) * 4)}%</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-500">Solar Synergy Co-eff</div>
-                    <div className="font-bold text-blue-400 mt-0.5">0.82</div>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Quick Guide Indicator */}
-          <div className="absolute bottom-4 right-4 z-30 flex items-center gap-4 text-[10px] text-slate-500 font-bold bg-dark-900/60 p-2.5 rounded-xl border border-dark-600/20 backdrop-blur-md select-none pointer-events-none">
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-brand" /> Substation</span>
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-sky-400" /> Solar Link</span>
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-purple-400" /> Charging Hub</span>
-            <span className="flex items-center gap-1 text-slate-400 border-l border-dark-600/30 pl-4">Drag to Orbit</span>
-          </div>
-
-          {/* Main 3D Canvas */}
-          <div className="w-full h-full relative border border-dark-600/30 rounded-3xl bg-dark-900/20 backdrop-blur-xs overflow-hidden shadow-inner flex items-center justify-center">
-            <canvas
-              ref={canvasRef}
-              className="w-full h-[350px] sm:h-[500px] cursor-grab active:cursor-grabbing"
-            />
-          </div>
-        </div>
-
       </div>
 
-      {/* Feature Highlights Grid */}
-      <section className="relative z-20 border-t border-dark-600/30 bg-dark-900/30 backdrop-blur-md p-8 md:p-12">
-        <div className="max-w-7xl mx-auto w-full">
-          <div className="text-center space-y-2 mb-10">
-            <h3 className="font-bold text-2xl text-white">Full-Suite Grid-EV Intelligence Features</h3>
-            <p className="text-xs text-slate-400 max-w-xl mx-auto">Explore the five dedicated sub-systems built for MPPKVVCL's infrastructure optimization and grid stability.</p>
+      {/* 3. HERO SECTION */}
+      <section className="relative pt-12 pb-20 lg:pt-16 lg:pb-24 border-b border-slate-200/80 bg-gradient-to-b from-white via-slate-50/50 to-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            
+            {/* Left Hero Content */}
+            <div className="lg:col-span-7 space-y-6">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                The Complete Indian Electric Vehicle Ecosystem
+              </div>
+
+              <h1 className="text-4xl sm:text-6xl font-extrabold text-slate-900 tracking-tight font-space leading-[1.1]">
+                Smart EV Charging, <br />
+                <span className="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 bg-clip-text text-transparent">
+                  Zero Grid Stress.
+                </span>
+              </h1>
+
+              <p className="text-slate-600 text-base sm:text-lg leading-relaxed max-w-xl">
+                Explore 20+ Indian EVs, plan cross-state journeys, access 5,000+ chargers via <strong>ChargeSense Pass</strong>, read curated EV news, and power smart city grid resilience in Indore.
+              </p>
+
+              {/* Quick Feature Chips */}
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                <Link to="/ev-catalog" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-sm text-slate-700 hover:border-emerald-500 hover:text-emerald-700 text-xs font-semibold transition-all flex items-center gap-1.5">
+                  <Car className="w-4 h-4 text-emerald-600" /> Browse 20+ Indian EVs
+                </Link>
+                <Link to="/ev-compare" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-sm text-slate-700 hover:border-cyan-500 hover:text-cyan-700 text-xs font-semibold transition-all flex items-center gap-1.5">
+                  <ArrowLeftRight className="w-4 h-4 text-cyan-600" /> Compare Specs
+                </Link>
+                <Link to="/route-planner" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-sm text-slate-700 hover:border-purple-500 hover:text-purple-700 text-xs font-semibold transition-all flex items-center gap-1.5">
+                  <Navigation className="w-4 h-4 text-purple-600" /> Highway Route Planner
+                </Link>
+              </div>
+
+              {/* Explore Ecosystem & Jump to Directed Portals */}
+              <div className="pt-4 flex flex-col sm:flex-row gap-3.5">
+                <Link
+                  to="/ev-catalog"
+                  className="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition-all shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2"
+                >
+                  <Car className="w-4 h-4" />
+                  <span>Explore EV Catalog</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+
+                <a
+                  href="#portals"
+                  className="px-6 py-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-sm font-bold text-sm transition-all flex items-center justify-center gap-2"
+                >
+                  <Zap className="w-4 h-4 text-purple-600" />
+                  <span>View Role Portals (Driver & Manager) ↓</span>
+                </a>
+              </div>
+
+              {/* Real-time stats */}
+              <div className="grid grid-cols-4 gap-4 pt-6 border-t border-slate-200 text-center sm:text-left">
+                <div>
+                  <div className="text-xl sm:text-2xl font-extrabold text-slate-900 font-space">{counters.stations}+</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">MPPKVVCL Nodes</div>
+                </div>
+                <div>
+                  <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 font-space">{(counters.capacity / 1000).toFixed(1)} MW</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">Solar Grid Power</div>
+                </div>
+                <div>
+                  <div className="text-xl sm:text-2xl font-extrabold text-cyan-600 font-space">25k+</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">EV Drivers</div>
+                </div>
+                <div>
+                  <div className="text-xl sm:text-2xl font-extrabold text-teal-600 font-space">₹16.2L</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">CO₂ Offset Val</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right 3D Interactive Canvas */}
+            <div className="lg:col-span-5 relative">
+              <div className="relative rounded-3xl bg-white border border-slate-200 p-4 shadow-xl overflow-hidden">
+                
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-700 font-bold">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
+                    <span>Live 3D Feeder Mesh (Indore)</span>
+                  </div>
+                  <span className="text-slate-400 text-[10px]">Drag to rotate globe</span>
+                </div>
+
+                <div className="relative h-[340px] sm:h-[380px] w-full cursor-grab active:cursor-grabbing bg-slate-50/70 rounded-2xl">
+                  <canvas ref={canvasRef} className="w-full h-full rounded-2xl" />
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+                    <span>Substations</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-cyan-600" />
+                    <span>Fast Plazas</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                    <span>Solar Synergies</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      {/* 4. LATEST EV NEWS TICKER & FEATURED STORIES */}
+      <section className="py-16 bg-slate-50/70 border-b border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 uppercase tracking-wider mb-2">
+                <Newspaper className="w-3.5 h-3.5" />
+                Curated Newsroom (Ecogears Inspired)
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-space">
+                Latest EV News & Market Developments
+              </h2>
+            </div>
+            <Link
+              to="/news"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 hover:text-emerald-700 transition-colors"
+            >
+              <span>View All 20+ Articles</span>
+              <ChevronRight className="w-4 h-4" />
+            </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-            <div className="glass-panel p-5 border border-dark-600/40 rounded-2xl hover:border-brand/30 transition-all group">
-              <div className="bg-brand/10 p-2.5 rounded-xl text-brand w-fit group-hover:scale-110 transition-transform">
-                <Sparkles size={16} />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Link to="/news" className="group p-5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <div className="relative h-44 rounded-xl overflow-hidden mb-4 bg-slate-100">
+                  <img
+                    src="https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=600&auto=format&fit=crop&q=80"
+                    alt="Tata Curvv EV"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white shadow-sm">
+                    Cars
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500 mb-1.5">Sep 12, 2026 • 4 min read</div>
+                <h3 className="font-bold text-base text-slate-900 group-hover:text-emerald-700 transition-colors line-clamp-2">
+                  Tata Curvv EV Crosses 15,000 Deliveries in India: Pricing & Range Breakdown
+                </h3>
+                <p className="text-xs text-slate-600 mt-2 line-clamp-2 leading-relaxed">
+                  Tata Motors announces landmark milestone for its coupe SUV EV with 55 kWh pack delivering 502 km certified ARAI range.
+                </p>
               </div>
-              <h4 className="font-bold text-xs text-white mt-4 group-hover:text-brand transition-colors">AI Planning Assistant</h4>
-              <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">Global streaming chat powered by Gemini utilizing the entire grid, zone, and proposal database.</p>
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-emerald-600 font-bold">
+                <span>Read Full Story</span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </Link>
+
+            <Link to="/news" className="group p-5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <div className="relative h-44 rounded-xl overflow-hidden mb-4 bg-slate-100">
+                  <img
+                    src="https://images.unsplash.com/photo-1558441719-5b0c9a41c107?w=600&auto=format&fit=crop&q=80"
+                    alt="MP EV Policy"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-cyan-600 text-white shadow-sm">
+                    Policy & Subsidies
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500 mb-1.5">Sep 10, 2026 • 3 min read</div>
+                <h3 className="font-bold text-base text-slate-900 group-hover:text-emerald-700 transition-colors line-clamp-2">
+                  Madhya Pradesh Launches ₹500 Crore EV Subsidies & Free Road Tax Policy Extension
+                </h3>
+                <p className="text-xs text-slate-600 mt-2 line-clamp-2 leading-relaxed">
+                  MPPKVVCL and Department of Energy announce 100% road tax waiver and ₹10,000/kWh subsidy for commercial and fleet EVs.
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-emerald-600 font-bold">
+                <span>Read Full Story</span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </Link>
+
+            <Link to="/news" className="group p-5 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between">
+              <div>
+                <div className="relative h-44 rounded-xl overflow-hidden mb-4 bg-slate-100">
+                  <img
+                    src="https://images.unsplash.com/photo-1563720223185-11003d516935?w=600&auto=format&fit=crop&q=80"
+                    alt="Mahindra XEV 9e"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded text-[10px] font-bold bg-purple-600 text-white shadow-sm">
+                    Cars
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500 mb-1.5">Sep 8, 2026 • 5 min read</div>
+                <h3 className="font-bold text-base text-slate-900 group-hover:text-emerald-700 transition-colors line-clamp-2">
+                  Mahindra XEV 9e & BE 6e Electric Flagships Begin Test Drives Across Indore
+                </h3>
+                <p className="text-xs text-slate-600 mt-2 line-clamp-2 leading-relaxed">
+                  Mahindra unveils its INGLO-platform electric flagships featuring 79 kWh LFP battery, 650 km range, and 175 kW ultra-fast charging.
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-emerald-600 font-bold">
+                <span>Read Full Story</span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. TOP ELECTRIC VEHICLES IN INDIA */}
+      <section className="py-16 border-b border-slate-200/80 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-700 uppercase tracking-wider mb-2">
+                <Car className="w-3.5 h-3.5" />
+                Electric Vehicle Database
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-space">
+                Top Electric Vehicles in India
+              </h2>
+            </div>
+            <Link
+              to="/ev-catalog"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-600 hover:text-cyan-700 transition-colors"
+            >
+              <span>Explore All 20+ Vehicles</span>
+              <ChevronRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              {
+                brand: 'Tata Motors',
+                model: 'Curvv EV',
+                type: 'Coupe SUV',
+                range: '502 km',
+                price: '₹17.49 - 21.99 L',
+                battery: '55 kWh',
+                image: 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=600&auto=format&fit=crop&q=80'
+              },
+              {
+                brand: 'MG Motor',
+                model: 'Windsor EV',
+                type: 'CUV (BaaS)',
+                range: '331 km',
+                price: '₹9.99 - 15.49 L',
+                battery: '38 kWh',
+                image: 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=600&auto=format&fit=crop&q=80'
+              },
+              {
+                brand: 'Mahindra',
+                model: 'XEV 9e',
+                type: 'Luxury SUV',
+                range: '650 km',
+                price: '₹21.90 - 29.50 L',
+                battery: '79 kWh',
+                image: 'https://images.unsplash.com/photo-1563720223185-11003d516935?w=600&auto=format&fit=crop&q=80'
+              },
+              {
+                brand: 'Ather Energy',
+                model: '450 Apex',
+                type: 'Smart Scooter',
+                range: '157 km',
+                price: '₹1.89 Lakh',
+                battery: '3.7 kWh',
+                image: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=600&auto=format&fit=crop&q=80'
+              }
+            ].map((car, idx) => (
+              <Link
+                key={idx}
+                to="/ev-catalog"
+                className="group rounded-2xl bg-white border border-slate-200 hover:border-cyan-500 hover:shadow-md p-4 transition-all duration-300 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="relative h-40 rounded-xl overflow-hidden mb-3 bg-slate-100">
+                    <img
+                      src={car.image}
+                      alt={car.model}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold bg-white/90 backdrop-blur text-cyan-800 border border-cyan-200">
+                      {car.type}
+                    </span>
+                  </div>
+
+                  <div className="text-[11px] text-slate-500 font-semibold">{car.brand}</div>
+                  <h3 className="text-base font-bold text-slate-900 group-hover:text-cyan-700 transition-colors">
+                    {car.model}
+                  </h3>
+
+                  <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100 text-[11px]">
+                    <div>
+                      <span className="text-slate-400 block">ARAI Range</span>
+                      <span className="font-bold text-slate-800">{car.range}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Battery Pack</span>
+                      <span className="font-bold text-emerald-600">{car.battery}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-900">{car.price}</span>
+                  <span className="text-xs text-cyan-600 font-bold group-hover:translate-x-1 transition-transform">Specs →</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6. CHARGESENSE PASS BANNER */}
+      <section className="py-16 bg-slate-50/80 border-b border-slate-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl bg-gradient-to-r from-emerald-700 via-teal-800 to-slate-900 p-8 sm:p-12 flex flex-col lg:flex-row items-center justify-between gap-8 shadow-xl text-white">
+            <div className="space-y-4 max-w-xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur text-emerald-200 text-xs font-bold uppercase tracking-wider">
+                <CreditCard className="w-3.5 h-3.5" />
+                ChargeSense Pass • Universal EV Card
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-white font-space leading-tight">
+                One Digital Card for All Public EV Chargers in MP
+              </h2>
+              <p className="text-emerald-100 text-sm sm:text-base leading-relaxed">
+                Recharge with UPI, tap-to-charge at 5,000+ interoperable public chargers (Tata Power, Ather, Kazam, ChargeSense), and earn flat 15% Green Cashback during solar hours.
+              </p>
+              <div className="pt-2 flex flex-wrap gap-4">
+                <Link
+                  to="/pass"
+                  className="px-6 py-3 rounded-xl bg-white text-slate-950 font-bold text-xs hover:bg-emerald-50 transition-all shadow-md flex items-center gap-2"
+                >
+                  <Zap className="w-4 h-4 text-emerald-600" />
+                  <span>Activate Free Digital Pass</span>
+                </Link>
+                <Link
+                  to="/partner"
+                  className="px-6 py-3 rounded-xl bg-black/40 hover:bg-black/60 text-white font-semibold text-xs border border-white/20 transition-all flex items-center gap-2"
+                >
+                  <Building2 className="w-4 h-4 text-emerald-300" />
+                  <span>Install Charger at Your Land</span>
+                </Link>
+              </div>
             </div>
 
-            <div className="glass-panel p-5 border border-dark-600/40 rounded-2xl hover:border-purple-500/30 transition-all group">
-              <div className="bg-purple-500/10 p-2.5 rounded-xl text-purple-400 w-fit group-hover:scale-110 transition-transform">
-                <Database size={16} />
+            {/* Visual Digital Card Preview */}
+            <div className="w-full lg:w-96 rounded-2xl p-6 bg-gradient-to-tr from-emerald-500 via-teal-600 to-slate-800 border border-white/30 shadow-2xl text-white space-y-6">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-sm font-space tracking-wider">ChargeSense PASS</span>
+                <span className="text-[10px] px-2 py-0.5 rounded bg-black/40 text-emerald-200 font-mono font-bold">RFID • UPI</span>
               </div>
-              <h4 className="font-bold text-xs text-white mt-4 group-hover:text-purple-400 transition-colors">Proposal Rationale</h4>
-              <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">Dynamic payback and site compatibility scoring evaluation to assess station installation proposals.</p>
-            </div>
-
-            <div className="glass-panel p-5 border border-dark-600/40 rounded-2xl hover:border-red-500/30 transition-all group">
-              <div className="bg-red-500/10 p-2.5 rounded-xl text-red-400 w-fit group-hover:scale-110 transition-transform">
-                <ShieldAlert size={16} />
+              <div className="font-mono text-xs tracking-widest text-emerald-100">
+                CS-IND-9482-6102
               </div>
-              <h4 className="font-bold text-xs text-white mt-4 group-hover:text-red-400 transition-colors">Alert Explainer</h4>
-              <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">Detailed grid spike diagnostics, hazard evaluations, and utility/citizen action plan generation.</p>
-            </div>
-
-            <div className="glass-panel p-5 border border-dark-600/40 rounded-2xl hover:border-sky-500/30 transition-all group">
-              <div className="bg-sky-500/10 p-2.5 rounded-xl text-sky-400 w-fit group-hover:scale-110 transition-transform">
-                <SunDim size={16} />
+              <div className="flex items-end justify-between pt-2 border-t border-white/20">
+                <div>
+                  <div className="text-[9px] text-emerald-200 uppercase">Cardholder</div>
+                  <div className="text-xs font-bold">MP ELECTRIC FLEET</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[9px] text-emerald-200 uppercase">Live Balance</div>
+                  <div className="text-base font-extrabold font-mono text-white">₹2,450</div>
+                </div>
               </div>
-              <h4 className="font-bold text-xs text-white mt-4 group-hover:text-sky-400 transition-colors">Community Score Advisor</h4>
-              <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">Evaluates area ratings and suggests actionable items like solar synergy buffers and micro-grids.</p>
-            </div>
-
-            <div className="glass-panel p-5 border border-dark-600/40 rounded-2xl hover:border-amber-500/30 transition-all group">
-              <div className="bg-amber-500/10 p-2.5 rounded-xl text-amber-400 w-fit group-hover:scale-110 transition-transform">
-                <BarChart3 size={16} />
-              </div>
-              <h4 className="font-bold text-xs text-white mt-4 group-hover:text-amber-400 transition-colors">Policy Brief Builder</h4>
-              <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">Automatic generation of detailed, formatted MPPKVVCL policy documents ready for export.</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="py-6 px-8 border-t border-dark-600/20 backdrop-blur-md bg-dark-950 text-slate-500 text-xs flex flex-col md:flex-row items-center justify-between mt-auto">
-        <p>© 2026 ChargeSense-AI. Smart EV Grid Intelligence Platform for Indore.</p>
-        <p className="mt-2 md:mt-0 flex items-center gap-2">
-          <span>Failover Active: 3 API Slots Staged</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-brand animate-ping" />
-        </p>
+      {/* 7. TWO ROLE ACCESS HUBS */}
+      <section id="portals" className="py-20 border-b border-slate-200/80 bg-white scroll-mt-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <h2 className="text-3xl font-extrabold text-slate-900 font-space">
+              Two Dedicated Role Portals
+            </h2>
+            <p className="text-slate-500 text-sm mt-2">
+              Clean separation of views for retail EV drivers and grid charging station operators.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto gap-8">
+            
+            {/* 1. Driver Portal */}
+            <div className="rounded-3xl bg-white border border-slate-200 hover:border-emerald-500 p-8 flex flex-col justify-between transition-all shadow-sm hover:shadow-xl">
+              <div className="space-y-4">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <Car className="w-6 h-6 text-emerald-600" />
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider">For Citizens & Fleets</span>
+                  <h3 className="text-xl font-bold text-slate-900 mt-1">EV Driver Portal</h3>
+                  <p className="text-slate-600 text-xs sm:text-sm mt-2 leading-relaxed">
+                    Live Indore station map, fast slot booking, UPI receipts, V2G battery health monitor, and real-time TOD green pricing.
+                  </p>
+                </div>
+                <ul className="space-y-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Nearest Charger GPS Routing
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Digital Passes & GST Receipts
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Automatic Solar Discounts
+                  </li>
+                </ul>
+              </div>
+
+              <button
+                onClick={() => quickEnter('user')}
+                className="mt-8 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20"
+              >
+                <span>Enter Driver Portal</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* 2. Station Manager Portal */}
+            <div className="rounded-3xl bg-white border border-slate-200 hover:border-purple-500 p-8 flex flex-col justify-between transition-all shadow-sm hover:shadow-xl">
+              <div className="space-y-4">
+                <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                  <Zap className="w-6 h-6 text-purple-600" />
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-purple-600 uppercase tracking-wider">For Hub Operators</span>
+                  <h3 className="text-xl font-bold text-slate-900 mt-1">Station Operations Hub</h3>
+                  <p className="text-slate-600 text-xs sm:text-sm mt-2 leading-relaxed">
+                    24h feeder forecasting, RL dynamic pricing, solar synergy optimization, transformer alerts, and expansion ROI plans.
+                  </p>
+                </div>
+                <ul className="space-y-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-purple-600" /> PINN & RL Load Scheduling
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-purple-600" /> Solar Rooftop Feed Optimization
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-purple-600" /> Transformer Degradation Guard
+                  </li>
+                </ul>
+              </div>
+
+              <button
+                onClick={() => quickEnter('station_manager')}
+                className="mt-8 w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-purple-500/20"
+              >
+                <span>Enter Manager Hub</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      {/* 8. FOOTER */}
+      <footer className="bg-slate-50 border-t border-slate-200 py-14 text-xs text-slate-600">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+          
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-8">
+            
+            <div className="col-span-2 space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                  <Zap className="w-4 h-4 text-emerald-700" />
+                </div>
+                <span className="font-bold text-slate-900 text-base font-space">ChargeSense AI</span>
+              </div>
+              <p className="text-slate-500 text-xs leading-relaxed max-w-sm">
+                India's leading intelligent EV charging and grid orchestration platform, built for Smart Cities and MPPKVVCL power distribution grids.
+              </p>
+              <div className="text-[11px] text-emerald-700 font-semibold">
+                National Clean Energy & Smart EV Grid Platform
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="text-slate-900 font-bold text-xs uppercase tracking-wider">EV Platform</div>
+              <ul className="space-y-1.5">
+                <li><Link to="/news" className="hover:text-emerald-600 transition-colors">EV News Hub</Link></li>
+                <li><Link to="/ev-catalog" className="hover:text-emerald-600 transition-colors">Vehicle Catalog</Link></li>
+                <li><Link to="/ev-compare" className="hover:text-emerald-600 transition-colors">Compare EVs</Link></li>
+                <li><Link to="/route-planner" className="hover:text-emerald-600 transition-colors">Route Planner</Link></li>
+                <li><Link to="/stories" className="hover:text-emerald-600 transition-colors">Quick Bites</Link></li>
+              </ul>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="text-slate-900 font-bold text-xs uppercase tracking-wider">Charging</div>
+              <ul className="space-y-1.5">
+                <li><Link to="/pass" className="hover:text-emerald-600 transition-colors">ChargeSense Pass</Link></li>
+                <li><Link to="/accessories" className="hover:text-emerald-600 transition-colors">EV Accessories</Link></li>
+                <li><Link to="/partner" className="hover:text-emerald-600 transition-colors">Install EV Charger</Link></li>
+                <li><Link to="/guides" className="hover:text-emerald-600 transition-colors">Subsidy Guide</Link></li>
+                <li><Link to="/about" className="hover:text-emerald-600 transition-colors">About Mission</Link></li>
+              </ul>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="text-slate-900 font-bold text-xs uppercase tracking-wider">Role Portals</div>
+              <ul className="space-y-1.5">
+                <li><button onClick={() => quickEnter('user')} className="hover:text-emerald-600 text-left">EV Driver View</button></li>
+                <li><button onClick={() => quickEnter('station_manager')} className="hover:text-emerald-600 text-left">Station Manager</button></li>
+                <li><button onClick={() => openLoginModal()} className="hover:text-emerald-600 text-left">Switch Role</button></li>
+              </ul>
+            </div>
+
+          </div>
+
+          <div className="pt-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
+            <div>
+              © 2026 ChargeSense AI & MPPKVVCL. Inspired by Ecogears.in for the Indian EV ecosystem.
+            </div>
+            <div className="flex items-center gap-4">
+              <span>Indore Smart Grid Node</span>
+              <span>•</span>
+              <span>Privacy Policy</span>
+              <span>•</span>
+              <span>Terms of Service</span>
+            </div>
+          </div>
+
+        </div>
       </footer>
+
     </div>
   )
 }

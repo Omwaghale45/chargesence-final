@@ -2,19 +2,34 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { MOCK_DB } from '../data/mock-db'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend, PieChart, Pie, Cell } from 'recharts'
-import { Activity, AlertTriangle, Gauge, BatteryCharging, Info, Sparkles, HelpCircle, TrendingUp } from 'lucide-react'
+import { Activity, AlertTriangle, Gauge, BatteryCharging, Info, Sparkles, HelpCircle, TrendingUp, Building2 } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 
 export default function GridAnalytics() {
   const { pincodes, stations } = MOCK_DB
-  const [selectedZone, setSelectedZone] = useState(pincodes[0].id)
+  const { user, role, managedStations } = useAuth()
+  const isManager = role === 'station_manager'
+
+  // Filter pincodes and stations strictly to manager's owned hubs
+  const targetPincodes = isManager
+    ? pincodes.filter(p => managedStations.some(s => s.pincodeId === p.id))
+    : pincodes
+
+  const targetStations = isManager
+    ? managedStations
+    : stations
+
+  const displayPincodes = targetPincodes.length > 0 ? targetPincodes : pincodes
+  const initialZone = displayPincodes[0]?.id || pincodes[0].id
+
+  const [selectedZone, setSelectedZone] = useState(initialZone)
   const [addedEVLoad, setAddedEVLoad] = useState(250) // in kW
   const [activeGuideTab, setActiveGuideTab] = useState<'feeder' | 'gnn' | 'harmonics' | 'duckcurve'>('feeder')
   
-  
-  const selectedPincode = pincodes.find(p => p.id === selectedZone)!
+  const selectedPincode = displayPincodes.find(p => p.id === selectedZone) || displayPincodes[0]
   const selectedCapacityKw = Math.round(selectedPincode.availableCapacityMW * 1000)
 
-  const zoneStressData = pincodes.map(p => {
+  const zoneStressData = displayPincodes.map(p => {
     const peakForecast = p.forecasts.reduce((prev, c) => (prev.predictedDemandKw > c.predictedDemandKw) ? prev : c)
     const utilization = peakForecast.predictedDemandKw / (p.availableCapacityMW * 1000)
     return {
@@ -55,208 +70,234 @@ export default function GridAnalytics() {
   })
 
   const operatorCounts: Record<string, number> = {}
-  stations.forEach(s => { operatorCounts[s.operator] = (operatorCounts[s.operator] || 0) + 1 })
+  targetStations.forEach(s => { operatorCounts[s.operator] = (operatorCounts[s.operator] || 0) + 1 })
   const operatorData = Object.entries(operatorCounts).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
 
-  const totalCap = pincodes.reduce((s, p) => s + p.availableCapacityMW, 0)
-  const avgUtil = Math.round(zoneStressData.reduce((s, z) => s + z.utilization, 0) / zoneStressData.length)
+  const totalCap = displayPincodes.reduce((s, p) => s + p.availableCapacityMW, 0)
+  const avgUtil = zoneStressData.length 
+    ? Math.round(zoneStressData.reduce((s, z) => s + z.utilization, 0) / zoneStressData.length) 
+    : 0
 
   const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08 } } }
-  const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } }
+  const item = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0 } }
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
-      {/* Page Header */}
-      <motion.div variants={item} className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-dark-600/40 pb-5">
-        <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-            <Activity className="text-brand animate-pulse" /> Grid Analytics & Feeder Health
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 bg-white text-slate-900 pb-16">
+      
+      {/* Header Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
+        <motion.div variants={item}>
+          <div className="flex items-center gap-2 mb-2">
+            {isManager && (
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-bold flex items-center gap-1">
+                <Building2 size={13} /> Scoped strictly to your {managedStations.length} owned charging stations
+              </span>
+            )}
+          </div>
+          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight font-space">
+            {isManager ? 'Owned Station Feeder Health & Telemetry' : 'Grid Feeder Health & Impact Analytics'}
           </h1>
-          <p className="text-slate-400 mt-1">
-            MPPKVVCL feeder stress monitoring, transformer limits, and Graph Neural Network (GNN) load predictions.
+          <p className="text-slate-600 text-sm mt-1 max-w-2xl">
+            {isManager 
+              ? `Real-time voltage headroom, harmonics, and transformer load limits for ${managedStations.map(s => s.name).join(', ')}.`
+              : 'MPPKVVCL SCADA telemetry, substation headroom, and GNN grid stability models across Indore zones.'}
           </p>
-        </div>
-        
-        <div className="bg-brand/10 border border-brand/20 rounded-lg p-3 text-xs text-brand max-w-sm flex gap-2">
-          <Sparkles className="shrink-0" size={16} />
-          <span>
-            <strong>GNN Engine Active:</strong> Analyzing structural grid topology and substation load cascades to optimize proposed charger placement.
-          </span>
-        </div>
-      </motion.div>
+        </motion.div>
+      </div>
 
-      {/* Grid Key Stats */}
+      {/* Top Metrics Cards */}
       <motion.div variants={container} className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: 'Total Grid Capacity', value: `${totalCap.toFixed(1)} MW`, icon: Gauge, color: 'text-brand', bg: 'bg-brand/10', desc: 'Combined MPPKVVCL capacity in district' },
-          { label: 'Avg Base Utilization', value: `${avgUtil}%`, icon: Activity, color: 'text-blue-400', bg: 'bg-blue-400/10', desc: 'Average feeder loading before EV load' },
-          { label: 'Critical Feeders', value: stressCounts.Critical, icon: AlertTriangle, color: 'text-red-400', bg: 'bg-red-400/10', desc: 'Feeders exceeding 80% stress threshold' },
-          { label: 'Active Chargers Listed', value: stations.length, icon: BatteryCharging, color: 'text-purple-400', bg: 'bg-purple-400/10', desc: 'Monitored charge points on these feeders' },
-        ].map(m => (
-          <motion.div key={m.label} variants={item} className="glass-card rounded-xl p-5 relative overflow-hidden group">
-            <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-transparent group-hover:from-brand/50 transition-all duration-300"></div>
-            <div className="flex items-center gap-3 mb-2">
-              <div className={`p-2.5 rounded-lg ${m.bg} ${m.color}`}><m.icon size={20} /></div>
-              <div className="text-xs text-slate-400 font-medium">{m.label}</div>
+        <motion.div variants={item} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="p-3 rounded-xl bg-blue-50 text-blue-600 border border-blue-200"><Activity size={20} /></div>
+            <div>
+              <div className="text-xs text-slate-500 font-bold">
+                {isManager ? 'Monitored Feeders' : 'Total Grid Capacity'}
+              </div>
+              <div className="text-xl font-extrabold text-slate-900 font-space mt-0.5">{isManager ? `${displayPincodes.length} Feeders` : `${totalCap.toFixed(1)} MW`}</div>
             </div>
-            <div className="text-2xl font-bold text-white mb-1">{m.value}</div>
-            <p className="text-[10px] text-slate-500">{m.desc}</p>
-          </motion.div>
-        ))}
+          </div>
+        </motion.div>
+
+        <motion.div variants={item} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="p-3 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200"><Gauge size={20} /></div>
+            <div>
+              <div className="text-xs text-slate-500 font-bold">Avg Feeder Stress</div>
+              <div className="text-xl font-extrabold text-slate-900 font-space mt-0.5">{avgUtil}%</div>
+            </div>
+          </div>
+        </motion.div>
+
+        <motion.div variants={item} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="p-3 rounded-xl bg-red-50 text-red-600 border border-red-200"><AlertTriangle size={20} /></div>
+            <div>
+              <div className="text-xs text-slate-500 font-bold">Critical Nodes (&gt;80%)</div>
+              <div className="text-xl font-extrabold text-red-600 font-space mt-0.5">{stressCounts.Critical} Feeders</div>
+            </div>
+          </div>
+        </motion.div>
+
+        <motion.div variants={item} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="p-3 rounded-xl bg-purple-50 text-purple-600 border border-purple-200"><BatteryCharging size={20} /></div>
+            <div>
+              <div className="text-xs text-slate-500 font-bold">
+                {isManager ? 'Owned Active Chargers' : 'Connected Chargers'}
+              </div>
+              <div className="text-xl font-extrabold text-purple-700 font-space mt-0.5">{targetStations.length} Hubs</div>
+            </div>
+          </div>
+        </motion.div>
       </motion.div>
 
-      {/* Educational Guide Panels (Definitions) */}
+      {/* Grid Technical Explainer Tabs */}
       <motion.div variants={item} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 glass-panel border-blue-500/20 bg-gradient-to-r from-dark-800 to-blue-950/20 rounded-xl p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 border-b border-dark-600/40 pb-3">
-            <h3 className="text-sm font-semibold text-blue-400 flex items-center gap-1.5">
-              <Info size={16} /> Interactive Grid Engineering & Dynamics Guide
+        <div className="lg:col-span-2 rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <HelpCircle size={16} className="text-emerald-600" /> Technical Guide: MPPKVVCL Grid Integration
             </h3>
-            <div className="flex flex-wrap gap-1 bg-dark-900/60 p-1 rounded-lg border border-dark-600/50">
-              {[
-                { id: 'feeder', label: 'Feeder Limits' },
-                { id: 'gnn', label: 'GNN Cascade' },
-                { id: 'harmonics', label: 'Power Quality' },
-                { id: 'duckcurve', label: 'Solar Curve' }
-              ].map(tab => (
+            <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+              {(['feeder', 'gnn', 'harmonics', 'duckcurve'] as const).map(tab => (
                 <button
-                  key={tab.id}
-                  onClick={() => setActiveGuideTab(tab.id as any)}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all ${
-                    activeGuideTab === tab.id
-                      ? 'bg-brand text-dark-900 shadow-sm'
-                      : 'text-slate-400 hover:text-white hover:bg-dark-700/50'
+                  key={tab}
+                  onClick={() => setActiveGuideTab(tab)}
+                  className={`px-3 py-1 rounded-lg font-bold transition-all text-[11px] capitalize ${
+                    activeGuideTab === tab ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
-                  {tab.label}
+                  {tab === 'feeder' ? 'Feeder Stress' : tab === 'gnn' ? 'GNN Graph' : tab === 'harmonics' ? 'Harmonics' : 'Duck Curve'}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="min-h-[140px] text-xs">
+          <div className="min-h-[130px] text-xs">
             {activeGuideTab === 'feeder' && (
-              <div className="space-y-2.5 animate-fadeIn">
-                <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                   ⚡ Feeder Overloading & Transformer Thermal Stress
                 </h4>
-                <p className="text-slate-300 leading-relaxed">
-                  MPPKVVCL substation transformer feeders have specific power headroom limits. Continuous loading above 80% causes extreme winding heat, accelerating the aging of internal paper insulation by <strong>up to 7.2x</strong>.
+                <p className="text-slate-600 leading-relaxed">
+                  MPPKVVCL substation transformer feeders have strict power headroom limits. Continuous loading above 80% causes extreme winding heat, accelerating internal paper insulation aging by <strong>up to 7.2x</strong>.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                  <div className="p-2 bg-dark-900/40 rounded border border-brand/20">
-                    <strong className="text-brand block">&lt;60% Loading</strong>
-                    <span className="text-[10px] text-slate-400">Green zone. Safe for immediate DC Fast Charger activation.</span>
+                  <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
+                    <strong className="text-emerald-700 block">&lt;60% Loading</strong>
+                    <span className="text-[10px] text-slate-600">Green zone. Safe for immediate DC Fast activation.</span>
                   </div>
-                  <div className="p-2 bg-dark-900/40 rounded border border-amber-500/20">
-                    <strong className="text-amber-500 block">60% - 80% Loading</strong>
-                    <span className="text-[10px] text-slate-400">Warning zone. Smart slot-shifting active to spread peak demand.</span>
+                  <div className="p-3 bg-amber-50 rounded-xl border border-amber-200">
+                    <strong className="text-amber-700 block">60% - 80% Loading</strong>
+                    <span className="text-[10px] text-slate-600">Warning zone. Smart slot-shifting active.</span>
                   </div>
-                  <div className="p-2 bg-dark-900/40 rounded border border-red-500/20">
-                    <strong className="text-red-500 block">&gt;80% Loading</strong>
-                    <span className="text-[10px] text-slate-400">Critical zone. Risk of thermal trip. Battery integration (BESS) required.</span>
+                  <div className="p-3 bg-red-50 rounded-xl border border-red-200">
+                    <strong className="text-red-700 block">&gt;80% Loading</strong>
+                    <span className="text-[10px] text-slate-600">Critical zone. Risk of thermal trip.</span>
                   </div>
                 </div>
               </div>
             )}
 
             {activeGuideTab === 'gnn' && (
-              <div className="space-y-2.5 animate-fadeIn">
-                <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                   🕸️ Graph Neural Network (GNN) Cascade Analysis
                 </h4>
-                <p className="text-slate-300 leading-relaxed">
-                  Substations are not isolated; they form an interconnected network topology. When one feeder (e.g., FDR-452) is overloaded by massive EV fleet charging, its voltage sags, forcing adjacent lines to absorb the load differential.
+                <p className="text-slate-600 leading-relaxed">
+                  Substations form an interconnected network topology across Indore. When one feeder is overloaded, its voltage sags, forcing adjacent lines to absorb the load differential.
                 </p>
-                <p className="text-slate-400 leading-relaxed">
-                  Our GNN Stability Engine calculates real-time structural health indices. A <strong>Stability Score of &gt;75/100</strong> represents a resilient node configuration, whereas scores below 50 indicate a high likelihood of cascading tripping across multiple local rings during peak hours.
+                <p className="text-slate-500 leading-relaxed">
+                  Our GNN Stability Engine calculates real-time structural health indices to prevent cascading trips across local rings.
                 </p>
               </div>
             )}
 
             {activeGuideTab === 'harmonics' && (
-              <div className="space-y-2.5 animate-fadeIn">
-                <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                   🔌 Power Quality: Non-linear Rectifier Harmonics
                 </h4>
-                <p className="text-slate-300 leading-relaxed">
-                  EV fast chargers use high-frequency power electronics rectifiers that introduce non-linear current waveforms into the grid. This introduces **Total Harmonic Distortion (THD)**, which leads to neutral wire overheating, transformer core humming, and capacitor bank failures.
-                </p>
-                <p className="text-slate-400 leading-relaxed">
-                  ChargeSense recommends CPOs deploy <strong>Active Power Filters (APFs)</strong> and strict impedance matching at sites where THD exceeds IEEE-519 standards (5% THD threshold limits).
+                <p className="text-slate-600 leading-relaxed">
+                  EV fast chargers use high-frequency power electronics that introduce non-linear current waveforms, causing Total Harmonic Distortion (THD) and transformer humming.
                 </p>
               </div>
             )}
 
             {activeGuideTab === 'duckcurve' && (
-              <div className="space-y-2.5 animate-fadeIn">
-                <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
-                  ☀️ Solar Duck Curve & Load Alignment
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  ☀️ Solar Duck Curve & Malwa Plateau Alignment
                 </h4>
-                <p className="text-slate-300 leading-relaxed">
-                  Madhya Pradesh boasts high solar penetration across the Malwa plateau. However, this creates a classic "Duck Curve" where net demand drops during midday solar peak and surges in the evening. EV charging during evening peaks worsens this stress.
-                </p>
-                <p className="text-slate-400 leading-relaxed">
-                  Our <strong>Solar Synergy Coefficient</strong> measures how well a feeder's charging profile aligns with solar injection. Charging between <strong>10:00 AM – 3:00 PM</strong> helps absorb solar surplus, earning operators discounts up to ₹3/kWh via grid feed-in rebates.
+                <p className="text-slate-600 leading-relaxed">
+                  Indore receives strong solar irradiance. Midday EV charging absorbs excess solar output, whereas evening charging compounds grid peak strain.
                 </p>
               </div>
             )}
           </div>
         </div>
 
-        <div className="glass-panel border-purple-500/20 bg-gradient-to-r from-dark-800 to-purple-950/20 rounded-xl p-6 flex flex-col justify-between">
+        <div className="rounded-3xl border border-purple-200 bg-purple-50/50 p-6 flex flex-col justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-purple-400 flex items-center gap-1.5 mb-2">
-              <Sparkles size={16} /> Grid Load Shifting Goals
+            <h3 className="text-sm font-bold text-purple-900 flex items-center gap-1.5 mb-2">
+              <Sparkles size={16} className="text-purple-600" /> Grid Load Shifting Target
             </h3>
-            <p className="text-xs text-slate-400 leading-relaxed mb-4">
-              To avoid expensive substation upgrades, MPPKVVCL uses ChargeSense's GNN recommendations. The target is to shift **30%** of peak EV charging load to off-peak periods using dynamic slot booking.
+            <p className="text-xs text-slate-600 leading-relaxed mb-4">
+              To avoid expensive substation transformer upgrades, MPPKVVCL incentivizes shifting <strong>30%</strong> of peak fleet charging to off-peak hours (11 PM - 6 AM).
             </p>
           </div>
-          <div className="bg-dark-900/50 p-3 rounded-lg border border-dark-600/30">
-            <div className="flex justify-between items-center text-xs mb-1">
-              <span className="text-slate-400">Current Shifting Target</span>
-              <span className="font-semibold text-purple-300">30.0%</span>
+          <div className="bg-white p-4 rounded-2xl border border-purple-200 shadow-sm">
+            <div className="flex justify-between items-center text-xs mb-1.5">
+              <span className="text-slate-600 font-bold">Current Shifting Target</span>
+              <span className="font-extrabold text-purple-700">30.0%</span>
             </div>
-            <div className="w-full h-2 bg-dark-700 rounded-full overflow-hidden">
-              <div className="h-full bg-purple-500" style={{ width: '30%' }}></div>
+            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-full bg-purple-600" style={{ width: '30%' }}></div>
             </div>
-            <span className="text-[10px] text-slate-500 mt-1 block">Protects local transformer assets from thermal aging.</span>
+            <span className="text-[10px] text-slate-500 mt-2 block">Protects local transformer assets from thermal aging.</span>
           </div>
         </div>
       </motion.div>
 
       {/* Main Analysis Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
         {/* Feeder Health Chart */}
-        <motion.div variants={item} className="glass-panel rounded-xl p-6">
-          <h2 className="font-semibold text-white mb-2">Feeder Health Status</h2>
-          <p className="text-slate-500 text-xs mb-4">Proportion of district feeders classified by peak stress risk</p>
+        <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm">
+          <h2 className="font-bold text-slate-900 text-sm mb-1">Feeder Health Status</h2>
+          <p className="text-slate-500 text-xs mb-4">
+            {isManager ? 'Stress risk for your station feeder lines' : 'District feeders classified by peak stress risk'}
+          </p>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={55} outerRadius={80} paddingAngle={5} strokeWidth={0}>
+                <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={75} paddingAngle={5} strokeWidth={0}>
                   {pieData.map((e, i) => <Cell key={i} fill={e.color} />)}
                 </Pie>
-                <Tooltip contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#f8fafc', borderRadius: '0.5rem' }} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.5rem', fontSize: '11px' }} />
+                <Legend wrapperStyle={{ fontSize: 10 }} />
               </PieChart>
             </ResponsiveContainer>
           </div>
         </motion.div>
 
-        {/* Competitor Charger Distribution */}
-        <motion.div variants={item} className="lg:col-span-2 glass-panel rounded-xl p-6">
-          <h2 className="font-semibold text-white mb-2">Substation CPO Distribution</h2>
-          <p className="text-slate-500 text-xs mb-4">Competitor charging stations connected to the grid segment</p>
+        {/* CPO Distribution */}
+        <motion.div variants={item} className="lg:col-span-2 rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm">
+          <h2 className="font-bold text-slate-900 text-sm mb-1">
+            {isManager ? 'My Charging Hub Portfolio' : 'Substation CPO Distribution'}
+          </h2>
+          <p className="text-slate-500 text-xs mb-4">
+            {isManager ? 'Active hubs managed under your account' : 'Charging networks connected across the grid segment'}
+          </p>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={operatorData} layout="vertical" margin={{ left: 80, right: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" horizontal={false} />
-                <XAxis type="number" stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis type="category" dataKey="name" stroke="#9ca3af" fontSize={10} tickLine={false} axisLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#f8fafc', borderRadius: '0.5rem' }} />
-                <Bar dataKey="count" fill="#a855f7" radius={[0, 4, 4, 0]} barSize={14} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <XAxis type="number" stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis type="category" dataKey="name" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.5rem', fontSize: '11px' }} />
+                <Bar dataKey="count" fill="#7c3aed" radius={[0, 4, 4, 0]} barSize={14} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -264,178 +305,98 @@ export default function GridAnalytics() {
       </div>
 
       {/* Interactive Feeder Stress Simulator */}
-      <motion.div variants={item} className="glass-panel border-brand/20 bg-gradient-to-b from-dark-800 to-dark-800/80 rounded-xl p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-6">
+      <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-slate-50 border border-slate-200 shadow-sm space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
-            <h2 className="font-semibold text-white text-lg flex items-center gap-2">
-              <Sparkles className="text-brand animate-pulse" size={20} /> Live Feeder Stress Simulator & GNN Predictor
+            <h2 className="font-bold text-slate-900 text-base flex items-center gap-2">
+              <Sparkles className="text-emerald-600" size={18} /> Live Feeder Stress Simulator & GNN Predictor
             </h2>
-            <p className="text-slate-400 text-xs mt-1">
-              Select a zone and slide the controls to simulate adding new EV chargers. Observe real-time grid utilization and GNN stability scores.
+            <p className="text-slate-600 text-xs mt-1">
+              Select an owned station zone and simulate adding new EV load (kW).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1">Select Zone/Substation</label>
-              <select value={selectedZone} onChange={e => setSelectedZone(e.target.value)} className="px-3 py-2 bg-dark-900 border border-dark-600 rounded-lg text-sm text-white focus:outline-none focus:border-brand w-56">
-                {pincodes.map(p => <option key={p.id} value={p.id}>{p.area} ({p.pincode})</option>)}
+              <label className="block text-xs font-bold text-slate-700 mb-1">Select Feeder Zone</label>
+              <select 
+                value={selectedZone} 
+                onChange={e => setSelectedZone(e.target.value)} 
+                className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 font-semibold focus:outline-none focus:border-emerald-500 w-56 shadow-sm"
+              >
+                {displayPincodes.map(p => (
+                  <option key={p.id} value={p.id}>{p.area} ({p.pincode})</option>
+                ))}
               </select>
             </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-center">
-          {/* Slider input */}
-          <div className="lg:col-span-2 space-y-4 bg-dark-900/50 p-5 rounded-xl border border-dark-600/30">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-semibold text-slate-300">Simulate Added EV Load (kW)</span>
-              <span className="text-sm font-bold text-brand bg-brand/10 px-2 py-0.5 rounded">{addedEVLoad} kW</span>
-            </div>
-            <input 
-              type="range" 
-              min={0} max={1500} step={50} 
-              value={addedEVLoad} 
-              onChange={e => setAddedEVLoad(Number(e.target.value))} 
-              className="w-full h-2 bg-dark-700 rounded-lg appearance-none cursor-pointer accent-brand"
-            />
-            <div className="flex justify-between text-[10px] text-slate-500">
-              <span>0 kW (No load)</span>
-              <span>500 kW (Med Station)</span>
-              <span>1000 kW (Large Hub)</span>
-              <span>1500 kW (Hyper Hub)</span>
-            </div>
-
-            <div className="border-t border-dark-600/40 pt-3 mt-2 text-xs text-slate-400">
-              <span className="font-semibold text-slate-300 block mb-1">Grid Impact Rationale:</span>
-              Adding a simulated charger capacity of <strong className="text-white">{addedEVLoad} kW</strong> raises the peak power requirement on the <strong className="text-white">FDR-{selectedPincode.pincode.slice(0, 3)}</strong> feeder. Shift to night slots to mitigate stress.
-            </div>
-          </div>
-
-          {/* Readout stats */}
-          <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-dark-900/40 p-4 rounded-xl border border-dark-600/20 text-center">
-              <div className="text-[10px] text-slate-400 font-semibold mb-1 uppercase tracking-wider">Simulated Feeder Peak</div>
-              <div className="text-2xl font-bold text-white">{simulatedPeakDemand} kW</div>
-              <div className="text-[10px] text-slate-500 mt-1">Base: {selectedBasePeak} kW</div>
-            </div>
-
-            <div className="bg-dark-900/40 p-4 rounded-xl border border-dark-600/20 text-center">
-              <div className="text-[10px] text-slate-400 font-semibold mb-1 uppercase tracking-wider">Simulated Utilization</div>
-              <div className={`text-2xl font-bold ${simulatedUtilization > 80 ? 'text-red-400' : simulatedUtilization > 60 ? 'text-amber-400' : 'text-brand'}`}>
-                {simulatedUtilization}%
+            <div>
+              <div className="flex justify-between text-xs mb-1 font-bold">
+                <span className="text-slate-700">Added EV Load:</span>
+                <span className="text-emerald-700 font-extrabold">{addedEVLoad} kW</span>
               </div>
-              <div className="text-[10px] text-slate-500 mt-1">Feeder Limit: {selectedCapacityKw} kW</div>
+              <input
+                type="range"
+                min="0"
+                max="1000"
+                step="50"
+                value={addedEVLoad}
+                onChange={e => setAddedEVLoad(Number(e.target.value))}
+                className="w-44 accent-emerald-600 cursor-pointer"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Simulator Charts */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 h-64 bg-white p-4 rounded-2xl border border-slate-200">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={hourlyData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="baseGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#2563eb" stopOpacity={0.25}/>
+                    <stop offset="95%" stopColor="#2563eb" stopOpacity={0}/>
+                  </linearGradient>
+                  <linearGradient id="simGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#059669" stopOpacity={0.35}/>
+                    <stop offset="95%" stopColor="#059669" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="hour" stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} tickFormatter={v => `${v} kW`} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.5rem', fontSize: '11px' }} />
+                <Area type="monotone" dataKey="baseDemand" stroke="#2563eb" strokeWidth={1.5} fill="url(#baseGrad)" name="Base Demand" />
+                <Area type="monotone" dataKey="simulatedDemand" stroke="#059669" strokeWidth={2} fill="url(#simGrad)" name="Simulated (+EV Load)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+            <div>
+              <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">GNN STABILITY RATING</span>
+              <div className="text-3xl font-extrabold text-slate-900 font-space mt-1">{gnnStabilityScore} / 100</div>
+              <p className="text-xs text-slate-500 mt-1">
+                Structural resilience index under simulated {addedEVLoad} kW injection.
+              </p>
             </div>
 
-            <div className="bg-dark-900/40 p-4 rounded-xl border border-dark-600/20 text-center">
-              <div className="text-[10px] text-slate-400 font-semibold mb-1 uppercase tracking-wider">GNN Stability Rating</div>
-              <div className={`text-2xl font-bold ${gnnStabilityScore < 50 ? 'text-red-400' : gnnStabilityScore < 75 ? 'text-amber-400' : 'text-brand'}`}>
-                {gnnStabilityScore}/100
+            <div className="space-y-2 pt-3 border-t border-slate-100 text-xs font-medium">
+              <div className="flex justify-between">
+                <span className="text-slate-600">Peak Load:</span>
+                <span className="font-bold text-slate-900">{simulatedPeakDemand} kW</span>
               </div>
-              <div className="text-[10px] text-slate-500 mt-1">
-                {gnnStabilityScore < 50 ? 'Critical Cascade Risk' : gnnStabilityScore < 75 ? 'Moderate Cascade Risk' : 'Highly Resilient'}
+              <div className="flex justify-between">
+                <span className="text-slate-600">Feeder Headroom:</span>
+                <span className="font-bold text-emerald-700">{Math.max(0, selectedCapacityKw - simulatedPeakDemand)} kW</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">Stress Status:</span>
+                <span className={`font-bold ${simulatedStressLevel === 'Critical' ? 'text-red-600' : simulatedStressLevel === 'Warning' ? 'text-amber-600' : 'text-emerald-600'}`}>
+                  {simulatedStressLevel} ({simulatedUtilization}%)
+                </span>
               </div>
             </div>
-
-            <div className="bg-dark-900/40 p-4 rounded-xl border border-dark-600/20 text-center flex flex-col items-center justify-center">
-              <div className="text-[10px] text-slate-400 font-semibold mb-1 uppercase tracking-wider">Recommended Action</div>
-              <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                simulatedStressLevel === 'Critical' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
-                simulatedStressLevel === 'Warning' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
-                'bg-brand/20 text-brand border border-brand/30'
-              }`}>
-                {simulatedStressLevel === 'Critical' ? 'BESS Deploy / Halt' :
-                 simulatedStressLevel === 'Warning' ? 'Dynamic TOU Tariff' :
-                 'Approved for Fast EV'}
-              </span>
-              <span className="text-[9px] text-slate-500 mt-1">
-                {simulatedStressLevel === 'Critical' ? 'Battery storage required' :
-                 simulatedStressLevel === 'Warning' ? 'Shift loads off-peak' :
-                 'Safe for expansion'}
-              </span>
-            </div>
           </div>
-        </div>
-
-        {/* Dynamic Chart showing Base vs Simulated demand */}
-        <div className="h-64 mt-6">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={hourlyData}>
-              <defs>
-                <linearGradient id="colorBase" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.25}/>
-                  <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                </linearGradient>
-                <linearGradient id="colorSimulated" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.25}/>
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-              <XAxis dataKey="hour" stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} unit=" kW" />
-              <Tooltip contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#f8fafc', borderRadius: '0.5rem' }} />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Area type="monotone" dataKey="baseDemand" name="Base Feeder Demand" stroke="#10b981" strokeWidth={2} fill="url(#colorBase)" />
-              <Area type="monotone" dataKey="simulatedDemand" name="Simulated Demand (Base + EV Load)" stroke="#3b82f6" strokeWidth={2} fill="url(#colorSimulated)" strokeDasharray="3 3" />
-              <Area type="monotone" dataKey="capacity" name="Transformer Capacity Threshold" stroke="#ef4444" strokeWidth={1.5} strokeDasharray="6 6" fillOpacity={0} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </motion.div>
-
-      {/* Grid Stress Table */}
-      <motion.div variants={item} className="glass-panel rounded-xl p-6">
-        <div className="flex justify-between items-center mb-4">
-          <div>
-            <h2 className="font-semibold text-white">Zone Feeder Stress Ranking (All Substation Segments)</h2>
-            <p className="text-[11px] text-slate-500">Sorted by highest peak utilization rate</p>
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-slate-400 bg-dark-900 px-3 py-1 rounded border border-dark-600/30">
-            <TrendingUp size={14} className="text-red-400" />
-            <span>Feeder Risk Index</span>
-          </div>
-        </div>
-        <div className="overflow-x-auto max-h-72">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-dark-800 z-10">
-              <tr className="text-left border-b border-dark-600">
-                <th className="py-2.5 px-3 text-slate-400 text-xs">#</th>
-                <th className="py-2.5 px-3 text-slate-400 text-xs">Substation / Zone</th>
-                <th className="py-2.5 px-3 text-slate-400 text-xs">Peak Base Load</th>
-                <th className="py-2.5 px-3 text-slate-400 text-xs">Feeder Limit</th>
-                <th className="py-2.5 px-3 text-slate-400 text-xs">Base Util.</th>
-                <th className="py-2.5 px-3 text-slate-400 text-xs">Status Rating</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-dark-700">
-              {zoneStressData.map((z, i) => (
-                <tr key={i} className="hover:bg-dark-700/20 transition-colors">
-                  <td className="py-3 px-3 text-slate-500 text-xs">{i+1}</td>
-                  <td className="py-3 px-3 text-white font-medium text-xs">{z.zone}</td>
-                  <td className="py-3 px-3 text-slate-300 text-xs">{z.peakDemand.toLocaleString()} kW</td>
-                  <td className="py-3 px-3 text-slate-300 text-xs">{z.capacity.toLocaleString()} kW</td>
-                  <td className="py-3 px-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-20 h-2 bg-dark-700 rounded-full overflow-hidden">
-                        <div className={`h-full ${z.utilization > 80 ? 'bg-red-500' : z.utilization > 60 ? 'bg-amber-500' : 'bg-brand'}`} style={{width:`${Math.min(z.utilization,100)}%`}} />
-                      </div>
-                      <span className="text-xs text-slate-300 font-semibold">{z.utilization}%</span>
-                    </div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wide ${
-                      z.stressLevel === 'Critical' ? 'bg-red-500/20 text-red-400 border border-red-500/10' : 
-                      z.stressLevel === 'Warning' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/10' : 
-                      'bg-brand/20 text-brand border border-brand/10'
-                    }`}>
-                      {z.stressLevel.toUpperCase()}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       </motion.div>
     </motion.div>

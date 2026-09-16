@@ -1,0 +1,9 @@
+{
+  "battery_capacity_kwh": 60,
+  "chemistry": "LFP (LiFePO4) & NMC-811",
+  "cycle_wear_coefficient": 0.00038,
+  "dod_exponent": 1.6,
+  "replacement_cost_usd_kwh": 120,
+  "usd_to_inr_rate": 83.5,
+  "total_pack_replacement_cost_inr": 601200.0
+}

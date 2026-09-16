@@ -2,13 +2,29 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { MOCK_DB } from '../data/mock-db'
 import { categoryLabel, formatInr, statusColor } from '../lib/utils'
-import { CheckCircle2, XCircle, Search, Sparkles, FileText, Copy, Check, X, Loader2 } from 'lucide-react'
+import { 
+  CheckCircle2, XCircle, Search, Sparkles, FileText, Copy, Check, 
+  X, Loader2, Plus, Building2, Send, Zap
+} from 'lucide-react'
 import { askGemini } from '../lib/gemini'
+import { useAuth } from '../context/AuthContext'
 
 export default function ProposalsList() {
   const { proposals } = MOCK_DB
+  const { user, role, managedStations, logAuditEvent } = useAuth()
+  const isManager = role === 'station_manager'
+
   const [searchTerm, setSearchTerm] = useState('')
+  const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false)
   
+  // Submit proposal form states
+  const [selectedStationId, setSelectedStationId] = useState(managedStations[0]?.id || '')
+  const [requestedPorts, setRequestedPorts] = useState(4)
+  const [selectedCategory, setSelectedCategory] = useState('HIGHWAY_EXIT')
+  const [proposalRationale, setProposalRationale] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitSuccess, setSubmitSuccess] = useState(false)
+
   // Feature 2: Smart Proposal Rationale States
   const [explainingId, setExplainingId] = useState<string | null>(null)
   const [rationales, setRationales] = useState<Record<string, string>>({})
@@ -20,7 +36,12 @@ export default function ProposalsList() {
   const [loadingBrief, setLoadingBrief] = useState<Record<string, boolean>>({})
   const [copied, setCopied] = useState(false)
 
-  const filteredProposals = proposals.filter(p => 
+  // Filter proposals if manager
+  const displayProposals = isManager
+    ? proposals.filter(p => managedStations.some(s => s.pincodeId === p.pincodeId))
+    : proposals
+
+  const filteredProposals = (displayProposals.length > 0 ? displayProposals : proposals).filter(p => 
     p.pincode.area.toLowerCase().includes(searchTerm.toLowerCase()) || 
     p.pincode.pincode.includes(searchTerm) ||
     p.status.toLowerCase().includes(searchTerm.toLowerCase())
@@ -79,103 +100,171 @@ Format it with professional markdown headings, bullet points, and tables.`
     setTimeout(() => setCopied(false), 2000)
   }
 
+  const handleManagerSubmitProposal = (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsSubmitting(true)
+
+    setTimeout(() => {
+      const targetStn = managedStations.find(s => s.id === selectedStationId) || managedStations[0]
+      const pinObj = MOCK_DB.pincodes.find(p => p.id === targetStn?.pincodeId) || MOCK_DB.pincodes[0]
+
+      const newProp = {
+        id: `prop-mgr-${Date.now()}`,
+        pincodeId: pinObj.id,
+        category: selectedCategory,
+        recommendedPorts: requestedPorts,
+        recommendedTypes: JSON.stringify(['CCS-2 (150kW DC)', 'Type-2 (22kW AC)']),
+        siteScore: 0.88,
+        demandScore: 0.85,
+        capacityScore: 0.82,
+        accessibilityScore: 0.90,
+        competitionScore: 0.75,
+        v2gPotentialScore: 0.70,
+        feederImpactPct: 22,
+        feederCode: 'FDR-452-MGR',
+        estimatedDailyKwh: 340,
+        estimatedRevenueInrPerMonth: 125000,
+        annualV2gRevenueInr: 32000,
+        paybackMonths: 14,
+        fiveYearProfitInr: 2800000,
+        rationale: proposalRationale || `Expansion proposal submitted by station manager ${user?.name} for adding ${requestedPorts} ports at ${targetStn?.name}.`,
+        status: 'PROPOSED',
+        createdAt: new Date(),
+        pincode: pinObj
+      }
+
+      proposals.unshift(newProp as any)
+      logAuditEvent('MANAGER_PROPOSAL_SUBMITTED', `Station Manager ${user?.name} submitted expansion proposal for ${targetStn?.name}.`, 'SUCCESS')
+      setIsSubmitting(false)
+      setSubmitSuccess(true)
+      setTimeout(() => {
+        setSubmitSuccess(false)
+        setIsSubmitModalOpen(false)
+      }, 2000)
+    }, 600)
+  }
+
   const selectedBriefProposal = proposals.find(p => p.id === activeBriefId)
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
-      <div className="flex items-center justify-between">
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-6 bg-white text-slate-900 pb-16">
+      
+      {/* Header Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <motion.div variants={item}>
-          <h1 className="text-2xl font-bold text-white">All Proposals</h1>
-          <p className="text-slate-400 mt-1">Review, approve, or reject generated charging sites with AI Rationales & Policy Briefs</p>
+          <div className="flex items-center gap-2 mb-2">
+            {isManager ? (
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-bold">
+                Station Manager Proposals
+              </span>
+            ) : (
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                Discom Infrastructure Queue
+              </span>
+            )}
+          </div>
+          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight font-space">
+            {isManager ? 'My Station Expansion Proposals' : 'All Charging Proposals'}
+          </h1>
+          <p className="text-slate-600 text-sm mt-1 max-w-2xl">
+            {isManager
+              ? 'Submit, track, and generate AI policy briefs for expansion proposals on your charging hubs.'
+              : 'Review, approve, or reject generated charging sites with AI Rationales & Policy Briefs across Indore.'}
+          </p>
         </motion.div>
-        <motion.div variants={item} className="relative w-64">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-          <input
-            type="text"
-            placeholder="Search by area or pincode..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-dark-800 border border-dark-600 rounded-lg text-sm text-white focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand"
-          />
-        </motion.div>
+
+        <div className="flex items-center gap-3">
+          {isManager && (
+            <button
+              onClick={() => setIsSubmitModalOpen(true)}
+              className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-sm shrink-0"
+            >
+              <Plus size={15} /> Submit Proposal
+            </button>
+          )}
+
+          <div className="relative w-56 sm:w-64">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search area or pincode..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500 font-semibold shadow-sm"
+            />
+          </div>
+        </div>
       </div>
 
+      {/* Proposals Grid */}
       <motion.div variants={item} className="grid grid-cols-1 gap-4">
         {filteredProposals.map(p => (
-          <div key={p.id} className="glass-card rounded-xl p-5 group flex flex-col gap-4 border border-dark-600/20">
+          <div key={p.id} className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-all group flex flex-col gap-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-2">
-                  <h3 className="font-semibold text-lg text-white group-hover:text-brand-light transition-colors">
+                  <h3 className="font-extrabold text-base text-slate-900 group-hover:text-emerald-700 transition-colors">
                     {p.pincode.area}
                   </h3>
-                  <span className="text-xs text-slate-500 bg-dark-900 px-2 py-0.5 rounded border border-dark-700">
+                  <span className="text-xs text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-lg border border-slate-200 font-mono font-semibold">
                     {p.pincode.pincode}
                   </span>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                    p.status === 'APPROVED' ? 'bg-brand/20 text-brand border border-brand/30' : 
-                    p.status === 'REJECTED' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
-                    'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+                  <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase ${
+                    p.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 
+                    p.status === 'REJECTED' ? 'bg-red-50 text-red-700 border border-red-200' :
+                    'bg-blue-50 text-blue-700 border border-blue-200'
                   }`}>
                     {p.status}
                   </span>
                 </div>
                 
-                <p className="text-sm text-slate-400 mb-3 line-clamp-2">
+                <p className="text-xs text-slate-600 mb-3 line-clamp-2 leading-relaxed">
                   {p.rationale}
                 </p>
                 
-                <div className="flex flex-wrap items-center gap-4 text-xs">
-                  <div className="flex items-center gap-1.5 text-slate-300">
-                    <span className="w-2 h-2 rounded-full bg-brand"></span>
+                <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
+                  <div className="flex items-center gap-1.5 text-slate-700">
+                    <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
                     {categoryLabel(p.category)}
                   </div>
-                  <div className="flex items-center gap-1.5 text-slate-300">
-                    <span className="w-2 h-2 rounded-full bg-blue-400"></span>
+                  <div className="flex items-center gap-1.5 text-slate-700">
+                    <span className="w-2 h-2 rounded-full bg-blue-600"></span>
                     {p.recommendedPorts} Ports
                   </div>
-                  <div className="flex items-center gap-1.5 text-slate-300">
-                    <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+                  <div className="flex items-center gap-1.5 text-slate-700">
+                    <span className="w-2 h-2 rounded-full bg-amber-500"></span>
                     V2G: {formatInr(p.annualV2gRevenueInr)}/yr
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-6 md:border-l md:border-dark-700 md:pl-6">
+              <div className="flex items-center gap-6 md:border-l md:border-slate-200 md:pl-6">
                 <div className="text-right">
-                  <div className="text-xs text-slate-500 mb-1">Composite Score</div>
-                  <div className="font-bold text-xl text-brand">{(p.siteScore * 100).toFixed(0)}%</div>
+                  <div className="text-[10px] text-slate-400 font-bold uppercase mb-0.5">Composite Score</div>
+                  <div className="font-extrabold text-xl text-emerald-700 font-space">{(p.siteScore * 100).toFixed(0)}%</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-xs text-slate-500 mb-1">Payback</div>
-                  <div className="font-medium text-lg text-white">{p.paybackMonths}mo</div>
-                </div>
-                <div className="flex flex-col gap-2">
-                  <button className="p-2 bg-dark-700 hover:bg-brand/20 hover:text-brand text-slate-400 rounded-lg transition-colors border border-transparent hover:border-brand/30">
-                    <CheckCircle2 size={18} />
-                  </button>
-                  <button className="p-2 bg-dark-700 hover:bg-red-500/20 hover:text-red-400 text-slate-400 rounded-lg transition-colors border border-transparent hover:border-red-500/30">
-                    <XCircle size={18} />
-                  </button>
+                  <div className="text-[10px] text-slate-400 font-bold uppercase mb-0.5">Payback</div>
+                  <div className="font-bold text-sm text-slate-900 font-space">{p.paybackMonths}mo</div>
                 </div>
               </div>
             </div>
 
             {/* Actions for Gemini Features */}
-            <div className="flex gap-3 border-t border-dark-700/50 pt-3">
+            <div className="flex gap-2.5 border-t border-slate-100 pt-3">
               <button 
                 onClick={() => handleAIExplain(p)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-brand/10 hover:bg-brand/20 text-brand text-xs font-semibold rounded-lg border border-brand/20 transition-all"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl border border-emerald-200 transition-all shadow-sm"
               >
-                <Sparkles size={13} />
+                <Sparkles size={13} className="text-emerald-600" />
                 {explainingId === p.id ? 'Hide AI Rationale' : '✨ AI Explain'}
               </button>
               
               <button 
                 onClick={() => handlePolicyBrief(p)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 text-xs font-semibold rounded-lg border border-purple-500/20 transition-all"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-bold rounded-xl border border-purple-200 transition-all shadow-sm"
               >
-                <FileText size={13} />
+                <FileText size={13} className="text-purple-600" />
                 Generate Policy Brief
               </button>
             </div>
@@ -189,14 +278,14 @@ Format it with professional markdown headings, bullet points, and tables.`
                   exit={{ height: 0, opacity: 0 }}
                   className="overflow-hidden"
                 >
-                  <div className="p-4 bg-dark-900/60 border border-dark-700/50 rounded-lg mt-2 text-xs text-slate-300 leading-relaxed">
+                  <div className="p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl mt-2 text-xs text-slate-800 leading-relaxed">
                     {loadingRationale[p.id] ? (
-                      <div className="flex items-center gap-2 text-slate-400">
-                        <Loader2 size={14} className="animate-spin text-brand" />
-                        Generating Smart Site Rationale...
+                      <div className="flex items-center gap-2 text-emerald-700 font-medium">
+                        <Loader2 size={14} className="animate-spin text-emerald-600" />
+                        Generating Smart Site Rationale via Gemini AI...
                       </div>
                     ) : (
-                      <p className="whitespace-pre-line">{rationales[p.id]}</p>
+                      <p className="whitespace-pre-line text-slate-700">{rationales[p.id]}</p>
                     )}
                   </div>
                 </motion.div>
@@ -206,6 +295,116 @@ Format it with professional markdown headings, bullet points, and tables.`
         ))}
       </motion.div>
 
+      {/* Station Manager: Submit Proposal Modal */}
+      <AnimatePresence>
+        {isSubmitModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-lg bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-2xl p-6 sm:p-8 space-y-4"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2.5 bg-purple-100 text-purple-700 rounded-2xl">
+                    <Building2 size={20} />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-slate-900 text-base">Submit Expansion Proposal</h3>
+                    <p className="text-xs text-slate-500">Send formal station upgrade request to MPPKVVCL Discom</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setIsSubmitModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-600 p-1"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {submitSuccess ? (
+                <div className="py-10 text-center space-y-2">
+                  <CheckCircle2 size={40} className="mx-auto text-emerald-600" />
+                  <h4 className="text-base font-extrabold text-slate-900">Proposal Successfully Submitted!</h4>
+                  <p className="text-xs text-slate-500">Discom engineers will review your feeder capacity request.</p>
+                </div>
+              ) : (
+                <form onSubmit={handleManagerSubmitProposal} className="space-y-4 text-xs">
+                  <div>
+                    <label className="block text-slate-700 font-bold mb-1">Target Station</label>
+                    <select
+                      value={selectedStationId}
+                      onChange={e => setSelectedStationId(e.target.value)}
+                      className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-semibold focus:outline-none focus:border-emerald-500 shadow-sm"
+                    >
+                      {managedStations.map(s => (
+                        <option key={s.id} value={s.id}>{s.name} ({s.portCount} Ports)</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-700 font-bold mb-1">Category</label>
+                    <select
+                      value={selectedCategory}
+                      onChange={e => setSelectedCategory(e.target.value)}
+                      className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-semibold focus:outline-none focus:border-emerald-500 shadow-sm"
+                    >
+                      <option value="HIGHWAY_EXIT">Highway Corridor / Ring Road</option>
+                      <option value="TRANSIT_HUB">Transit Hub / Metro Station</option>
+                      <option value="COMMERCIAL">Commercial Mall & Market</option>
+                      <option value="RESIDENTIAL_CLUSTER">Residential Township</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-700 font-bold mb-1">Additional Ports: {requestedPorts}</label>
+                    <input
+                      type="range"
+                      min={2}
+                      max={12}
+                      step={2}
+                      value={requestedPorts}
+                      onChange={e => setRequestedPorts(Number(e.target.value))}
+                      className="w-full accent-purple-600 cursor-pointer"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-700 font-bold mb-1">Expansion Rationale & Load Justification</label>
+                    <textarea
+                      rows={3}
+                      value={proposalRationale}
+                      onChange={e => setProposalRationale(e.target.value)}
+                      placeholder="Explain expected queue times, driver demand, and commercial feasibility..."
+                      className="w-full p-3 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs focus:outline-none focus:border-emerald-500 shadow-sm"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsSubmitModalOpen(false)}
+                      className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl font-bold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold flex items-center gap-1.5 transition-all shadow-sm"
+                    >
+                      {isSubmitting ? 'Submitting...' : 'Submit to Discom Queue'} <Send size={13} />
+                    </button>
+                  </div>
+                </form>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* Policy Brief Modal (Feature 5) */}
       <AnimatePresence>
         {activeBriefId && selectedBriefProposal && (
@@ -214,42 +413,42 @@ Format it with professional markdown headings, bullet points, and tables.`
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-2xl bg-dark-800 border border-dark-600/50 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]"
+              className="w-full max-w-2xl bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]"
             >
-              <div className="p-5 border-b border-dark-600/50 flex justify-between items-center bg-dark-900/40">
-                <div className="flex items-center gap-2">
-                  <FileText className="text-purple-400" size={20} />
+              <div className="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <div className="flex items-center gap-2.5">
+                  <FileText className="text-purple-600" size={22} />
                   <div>
-                    <h3 className="font-bold text-white text-base">MPPKVVCL Infrastructure Policy Brief</h3>
-                    <p className="text-xs text-slate-400">{selectedBriefProposal.pincode.area} ({selectedBriefProposal.pincode.pincode})</p>
+                    <h3 className="font-extrabold text-slate-900 text-base">MPPKVVCL Infrastructure Policy Brief</h3>
+                    <p className="text-xs text-slate-500">{selectedBriefProposal.pincode.area} ({selectedBriefProposal.pincode.pincode})</p>
                   </div>
                 </div>
                 <button 
                   onClick={() => setActiveBriefId(null)}
-                  className="text-slate-400 hover:text-white p-1 hover:bg-dark-700 rounded-lg transition-colors"
+                  className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
                 >
                   <X size={18} />
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-4 text-sm text-slate-300 font-sans leading-relaxed">
+              <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs text-slate-800 leading-relaxed font-sans">
                 {loadingBrief[activeBriefId] ? (
-                  <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-400">
-                    <Loader2 size={32} className="animate-spin text-purple-400" />
-                    <p className="text-xs">Drafting formal MPPKVVCL infrastructure proposal via Gemini...</p>
+                  <div className="flex flex-col items-center justify-center py-20 gap-3 text-slate-500">
+                    <Loader2 size={32} className="animate-spin text-purple-600" />
+                    <p className="text-xs font-semibold">Drafting formal MPPKVVCL infrastructure proposal via Gemini AI...</p>
                   </div>
                 ) : (
-                  <div className="prose prose-invert max-w-none text-xs whitespace-pre-wrap font-mono bg-dark-900/40 p-4 border border-dark-700/50 rounded-lg">
+                  <div className="prose max-w-none text-xs whitespace-pre-wrap font-mono bg-slate-50 p-4 border border-slate-200 rounded-2xl shadow-sm text-slate-800">
                     {briefs[activeBriefId]}
                   </div>
                 )}
               </div>
 
-              <div className="p-4 border-t border-dark-600/50 bg-dark-900/40 flex justify-end gap-2">
+              <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
                 {!loadingBrief[activeBriefId] && briefs[activeBriefId] && (
                   <button 
                     onClick={() => handleCopy(briefs[activeBriefId])}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-brand text-white text-xs font-semibold rounded-lg hover:bg-brand-light transition-all shadow-[0_0_15px_rgba(16,185,129,0.2)]"
+                    className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl hover:bg-emerald-700 transition-all shadow-sm"
                   >
                     {copied ? <Check size={14} /> : <Copy size={14} />}
                     {copied ? 'Copied Brief!' : 'Copy to Clipboard'}
@@ -257,7 +456,7 @@ Format it with professional markdown headings, bullet points, and tables.`
                 )}
                 <button 
                   onClick={() => setActiveBriefId(null)}
-                  className="px-4 py-2 bg-dark-700 hover:bg-dark-600 text-slate-300 text-xs font-semibold rounded-lg transition-all border border-dark-600"
+                  className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl transition-all shadow-sm"
                 >
                   Close
                 </button>
