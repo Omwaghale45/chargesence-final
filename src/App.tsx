@@ -272,7 +272,7 @@ export default function App() {
             { name: 'Book Charging Slot', href: '/booking', icon: Calendar },
             { name: 'Ecopass Smart Card', href: '/user/pass', icon: CreditCard },
             { name: 'My Passes & Tax Invoices', href: '/user/bookings', icon: ZapIcon },
-            { name: 'MP Route Planner', href: '/route-planner', icon: Navigation },
+            { name: 'Planner', href: '/route-planner', icon: Navigation },
             { name: 'EV Accessories', href: '/accessories', icon: ShoppingBag },
           ]
         }

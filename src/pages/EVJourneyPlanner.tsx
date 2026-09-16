@@ -309,10 +309,10 @@ export default function EVJourneyPlanner() {
             AI Physical Energy & Corridor Model
           </div>
           <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight font-space">
-            MP EV Highway Route Planner
+            Planner
           </h1>
           <p className="text-slate-600 text-sm mt-1 max-w-2xl">
-            Calculates exact energy consumption using vehicle drag, elevation profiles (ghats), ambient heat, and verified DC fast charging corridors across Madhya Pradesh.
+            Elevation-aware EV highway route planner calculating exact battery consumption using aerodynamic drag, ghat climbs, ambient temperature, and verified DC fast charging corridors.
           </p>
         </div>
 

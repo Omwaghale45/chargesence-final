@@ -24,9 +24,14 @@ export function ChargeSensePass() {
     vehicleModel: 'Tata Nexon EV / Curvv EV',
     cardType: 'Ecopass Classic RFID (₹199)'
   })
+  const [trackingId, setTrackingId] = useState('CS-ECO-884921-IN')
+  const [emailSentTime, setEmailSentTime] = useState('')
 
   const handleOrderSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    const generatedTracking = `CS-ECO-${Math.floor(100000 + Math.random() * 900000)}-IN`
+    setTrackingId(generatedTracking)
+    setEmailSentTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
     setOrderSuccess(true)
   }
 
@@ -707,23 +712,88 @@ export function ChargeSensePass() {
             </button>
 
             {orderSuccess ? (
-              <div className="text-center py-8 space-y-4">
-                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-10 h-10" />
+              <div className="py-3 space-y-4 text-left">
+                <div className="text-center space-y-2">
+                  <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-sm">
+                    <CheckCircle2 className="w-8 h-8" />
+                  </div>
+                  <h3 className="text-2xl font-black text-slate-900 font-space">
+                    Thanks for Trusting on Us!
+                  </h3>
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
+                    <Mail className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Official Dispatch Email Sent to {orderForm.email}</span>
+                  </div>
                 </div>
-                <h3 className="text-2xl font-extrabold text-slate-900 font-space">Order Dispatched Successfully!</h3>
-                <p className="text-slate-600 text-xs sm:text-sm leading-relaxed max-w-sm mx-auto">
-                  Thank you, <strong>{orderForm.name}</strong>. Your ChargeSense Ecopass RFID card has been dispatched to <strong>{orderForm.address}, {orderForm.city} ({orderForm.pincode})</strong>.
-                </p>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-mono">
-                  Tracking ID: IN-ECOPASS-98214-DEL
+
+                {/* Simulated Official Gmail Envelope */}
+                <div className="rounded-2xl bg-slate-900 text-white p-5 border border-slate-800 space-y-3 shadow-lg">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-2.5 text-xs text-slate-400">
+                    <div>
+                      <span className="font-bold text-slate-300">From:</span> dispatch@chargesense.mp.gov.in
+                    </div>
+                    <span className="text-[11px] font-mono">{emailSentTime || 'Just now'}</span>
+                  </div>
+                  <div className="text-xs">
+                    <span className="font-bold text-slate-300">To:</span> <span className="text-emerald-400 font-semibold">{orderForm.email}</span>
+                  </div>
+                  <div className="text-xs font-bold text-white">
+                    Subject: Welcome to ChargeSense EcoPass — RFID Smart Card Dispatched &amp; Perks Overview
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-[11px] space-y-3 leading-relaxed text-slate-300">
+                    <p>
+                      Dear <strong className="text-white">{orderForm.name || 'EV Driver'}</strong>,
+                    </p>
+                    <p>
+                      <strong>Thanks for trusting on us!</strong> Welcome to the ChargeSense AI &amp; MPPKVVCL Smart Mobility Network. Your order for the <strong>Ecopass Classic RFID Smart Card</strong> has been received and processed for immediate dispatch.
+                    </p>
+
+                    <div className="space-y-1.5 pt-1 border-t border-slate-700/60">
+                      <div className="font-bold text-emerald-400 text-xs flex items-center gap-1">
+                        <Sparkles className="w-3.5 h-3.5" /> Exclusive Card Perks &amp; Privileges:
+                      </div>
+                      <ul className="space-y-1 pl-1 text-[10.5px]">
+                        <li>• <strong className="text-white">15% Green Solar Discount:</strong> Automatic ToD tariff rebates when you plug in between 11:00 AM – 03:00 PM.</li>
+                        <li>• <strong className="text-white">Offline Tap-and-Charge:</strong> High-security encrypted RFID chip authenticates in &lt;250ms without cellular signal.</li>
+                        <li>• <strong className="text-white">900+ Station Interoperability:</strong> Single card works seamlessly at MPPKVVCL, Tata Power, Jio-bp, Fortum, Statiq, and Ather.</li>
+                        <li>• <strong className="text-white">₹100 Preloaded Balance:</strong> Arrives ready-to-use with instant wallet credit.</li>
+                        <li>• <strong className="text-white">Automated GST Invoices:</strong> Monthly computer-generated tax receipts sent automatically.</li>
+                      </ul>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1 border-t border-slate-700/60">
+                      <div className="font-bold text-cyan-400 text-xs flex items-center gap-1">
+                        <Truck className="w-3.5 h-3.5" /> Doorstep Delivery &amp; Tracking:
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10.5px]">
+                        <div>Courier: <strong className="text-white">Blue Dart Express</strong></div>
+                        <div>AWB Tracking: <strong className="text-emerald-400 font-mono">{trackingId}</strong></div>
+                        <div className="sm:col-span-2">Address: <strong className="text-white">{orderForm.address}, {orderForm.city} ({orderForm.pincode})</strong></div>
+                        <div className="sm:col-span-2">Estimated Delivery: <strong className="text-white">3 to 5 Business Days</strong></div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <button
-                  onClick={() => { setOrderModalOpen(false); setOrderSuccess(false) }}
-                  className="px-6 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-all"
-                >
-                  Done
-                </button>
+
+                {/* Email Client Action Buttons */}
+                <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                  <a
+                    href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(orderForm.email)}&su=${encodeURIComponent('Welcome to ChargeSense EcoPass — RFID Card Dispatched & Perks')}&body=${encodeURIComponent(`Dear ${orderForm.name},\n\nThanks for trusting on us! Your ChargeSense EcoPass RFID Card has been dispatched.\n\nTracking ID: ${trackingId}\nCourier: Blue Dart Express\nEstimated Delivery: 3-5 business days\nDelivery Address: ${orderForm.address}, ${orderForm.city} (${orderForm.pincode})\n\nCard Perks:\n- 15% Daytime Green Solar Discount\n- Offline RFID Tap-and-Charge (<250ms)\n- 900+ Multi-network interoperability\n- Preloaded ₹100 charging balance\n- Automated GST Tax Invoices\n\nChargeSense AI & MPPKVVCL Team`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all flex items-center justify-center gap-2"
+                  >
+                    <Mail className="w-4 h-4 text-emerald-400" />
+                    <span>Open in Gmail</span>
+                  </a>
+                  <button
+                    onClick={() => { setOrderModalOpen(false); setOrderSuccess(false) }}
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all text-center"
+                  >
+                    Done
+                  </button>
+                </div>
               </div>
             ) : (
               <div>

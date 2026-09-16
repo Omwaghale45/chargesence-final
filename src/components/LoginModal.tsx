@@ -95,7 +95,7 @@ export default function LoginModal() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                    Indore chargers, slot booking, Ecopass card, tax invoices &amp; MP route planner
+                    Indore chargers, slot booking, Ecopass card, tax invoices &amp; Planner
                   </p>
                 </div>
               </div>

@@ -405,7 +405,7 @@ export default function EVComparator() {
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-md self-start lg:self-center"
             >
               <Navigation className="w-4 h-4" />
-              <span>Simulate in MP Route Planner &gt;</span>
+              <span>Simulate in Planner &gt;</span>
             </Link>
           </div>
 
@@ -552,37 +552,68 @@ export default function EVComparator() {
           </div>
         </div>
 
-        {/* ── 3. DETAILED SPEC COMPARISON TABLE ── */}
-        <div className="rounded-3xl bg-white border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-6 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
-            <h3 className="text-lg font-bold text-slate-900 font-space flex items-center gap-2">
-              <Gauge className="w-5 h-5 text-emerald-600" />
-              <span>Head-to-Head Specification Matrix</span>
-            </h3>
-            <span className="text-xs text-emerald-700 font-bold bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-              🏆 Best In Class Highlighted
+        {/* ── 3. DETAILED SPEC COMPARISON TABLE (Website Emerald Theme) ── */}
+        <div className="rounded-3xl bg-white border border-slate-200/90 shadow-sm overflow-hidden">
+          <div className="p-6 border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-emerald-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                Comparative Spec Matrix
+              </div>
+              <h3 className="text-xl font-extrabold text-slate-900 font-space flex items-center gap-2">
+                <Gauge className="w-5 h-5 text-emerald-600" />
+                <span>Head-to-Head Technical Specifications</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">Direct comparative benchmark of battery chemistry, DC charge curves, motor output, and pricing</p>
+            </div>
+            <span className="text-xs text-emerald-800 font-extrabold bg-emerald-50 px-3.5 py-1.5 rounded-xl border border-emerald-200/80 shadow-xs flex items-center gap-1.5 self-start sm:self-center">
+              <span>🏆</span> Best In Class Highlighted
             </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
-                  <th className="p-4 w-1/4">Specification Parameter</th>
-                  {([0, 1, 2] as const).map(idx => (
-                    <th key={idx} className="p-4 w-1/4 text-center">
-                      {slots[idx] ? slots[idx]?.model : `Slot #${idx + 1} Empty`}
-                    </th>
-                  ))}
+                <tr className="border-b border-slate-200 bg-slate-900 text-white text-xs font-bold">
+                  <th className="p-4 w-1/4 uppercase tracking-wider text-slate-300 text-[11px]">Specification</th>
+                  {([0, 1, 2] as const).map(idx => {
+                    const ev = slots[idx]
+                    return (
+                      <th key={idx} className="p-4 w-1/4 text-center">
+                        {ev ? (
+                          <div className="space-y-1">
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+                              {ev.brand}
+                            </span>
+                            <div className="font-extrabold text-sm text-white font-space truncate">{ev.model}</div>
+                            <div className="text-emerald-400 text-xs font-mono font-bold">₹{ev.priceMin}L+</div>
+                          </div>
+                        ) : (
+                          <span className="text-slate-500 text-xs">Slot #{idx + 1} Empty</span>
+                        )}
+                      </th>
+                    )
+                  })}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
                 
-                {/* Dynamic Metric Rows */}
-                {specs.map(spec => {
+                {/* Section Header: Pricing & Running Cost */}
+                <tr className="bg-slate-50/90 border-t border-b border-slate-200/80">
+                  <td colSpan={4} className="py-2.5 px-4 font-bold text-xs uppercase tracking-wider text-emerald-900 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
+                    💰 Pricing & Economics
+                  </td>
+                </tr>
+
+                {[
+                  specs.find(s => s.key === 'priceMin'),
+                  specs.find(s => s.key === 'runningCostPer100Km'),
+                ].filter(Boolean).map(spec => {
+                  if (!spec) return null
                   const winnerIdx = getWinner(spec.key)
                   return (
-                    <tr key={spec.key} className="hover:bg-slate-50/60 transition-colors">
+                    <tr key={spec.key} className="hover:bg-slate-50/70 transition-colors">
                       <td className="p-4 font-bold text-slate-700">{spec.label}</td>
                       {([0, 1, 2] as const).map(idx => {
                         const ev = slots[idx]
@@ -590,7 +621,45 @@ export default function EVComparator() {
                         const val = (ev as any)[spec.key]
                         const isWinner = winnerIdx === idx
                         return (
-                          <td key={idx} className={`p-4 text-center font-mono ${isWinner ? 'font-extrabold text-emerald-700 bg-emerald-50/40' : 'text-slate-800'}`}>
+                          <td key={idx} className={`p-4 text-center font-mono ${
+                            isWinner ? 'bg-emerald-50/80 text-emerald-900 font-black border-x border-emerald-100/70' : 'text-slate-800 font-semibold'
+                          }`}>
+                            {val} {spec.unit}
+                            {isWinner && <span className="ml-1.5 inline-block text-xs">🏆</span>}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })}
+
+                {/* Section Header: Range & Battery */}
+                <tr className="bg-slate-50/90 border-t border-b border-slate-200/80">
+                  <td colSpan={4} className="py-2.5 px-4 font-bold text-xs uppercase tracking-wider text-emerald-900 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
+                    ⚡ Battery, Range & Fast-Charging
+                  </td>
+                </tr>
+
+                {[
+                  specs.find(s => s.key === 'range'),
+                  specs.find(s => s.key === 'battery'),
+                  specs.find(s => s.key === 'dcMaxKw'),
+                ].filter(Boolean).map(spec => {
+                  if (!spec) return null
+                  const winnerIdx = getWinner(spec.key)
+                  return (
+                    <tr key={spec.key} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="p-4 font-bold text-slate-700">{spec.label}</td>
+                      {([0, 1, 2] as const).map(idx => {
+                        const ev = slots[idx]
+                        if (!ev) return <td key={idx} className="p-4 text-center text-slate-300">-</td>
+                        const val = (ev as any)[spec.key]
+                        const isWinner = winnerIdx === idx
+                        return (
+                          <td key={idx} className={`p-4 text-center font-mono ${
+                            isWinner ? 'bg-emerald-50/80 text-emerald-900 font-black border-x border-emerald-100/70' : 'text-slate-800 font-semibold'
+                          }`}>
                             {val} {spec.unit}
                             {isWinner && <span className="ml-1.5 inline-block text-xs">🏆</span>}
                           </td>
@@ -601,44 +670,124 @@ export default function EVComparator() {
                 })}
 
                 {/* Battery Chemistry */}
-                <tr className="hover:bg-slate-50/60 transition-colors">
+                <tr className="hover:bg-slate-50/70 transition-colors">
                   <td className="p-4 font-bold text-slate-700">Battery Chemistry</td>
                   {([0, 1, 2] as const).map(idx => {
                     const ev = slots[idx]
                     if (!ev) return <td key={idx} className="p-4 text-center text-slate-300">-</td>
-                    return <td key={idx} className="p-4 text-center font-medium text-slate-800">{ev.chemistry}</td>
+                    return (
+                      <td key={idx} className="p-4 text-center">
+                        <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200">
+                          {ev.chemistry}
+                        </span>
+                      </td>
+                    )
                   })}
                 </tr>
 
                 {/* DC Fast Charge Time */}
-                <tr className="hover:bg-slate-50/60 transition-colors">
+                <tr className="hover:bg-slate-50/70 transition-colors">
                   <td className="p-4 font-bold text-slate-700">10-80% DC Fast Charge Time</td>
                   {([0, 1, 2] as const).map(idx => {
                     const ev = slots[idx]
                     if (!ev) return <td key={idx} className="p-4 text-center text-slate-300">-</td>
-                    return <td key={idx} className="p-4 text-center font-bold text-blue-600 font-mono">{ev.chargeTime.dc}</td>
+                    return <td key={idx} className="p-4 text-center font-bold text-emerald-700 font-mono">{ev.chargeTime.dc}</td>
                   })}
                 </tr>
 
+                {/* Section Header: Powertrain & Dynamics */}
+                <tr className="bg-slate-50/90 border-t border-b border-slate-200/80">
+                  <td colSpan={4} className="py-2.5 px-4 font-bold text-xs uppercase tracking-wider text-emerald-900 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
+                    🏎️ Powertrain & Driving Dynamics
+                  </td>
+                </tr>
+
+                {[
+                  specs.find(s => s.key === 'motor'),
+                  specs.find(s => s.key === 'topSpeed'),
+                ].filter(Boolean).map(spec => {
+                  if (!spec) return null
+                  const winnerIdx = getWinner(spec.key)
+                  return (
+                    <tr key={spec.key} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="p-4 font-bold text-slate-700">{spec.label}</td>
+                      {([0, 1, 2] as const).map(idx => {
+                        const ev = slots[idx]
+                        if (!ev) return <td key={idx} className="p-4 text-center text-slate-300">-</td>
+                        const val = (ev as any)[spec.key]
+                        const isWinner = winnerIdx === idx
+                        return (
+                          <td key={idx} className={`p-4 text-center font-mono ${
+                            isWinner ? 'bg-emerald-50/80 text-emerald-900 font-black border-x border-emerald-100/70' : 'text-slate-800 font-semibold'
+                          }`}>
+                            {val} {spec.unit}
+                            {isWinner && <span className="ml-1.5 inline-block text-xs">🏆</span>}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })}
+
                 {/* 0-100 Acceleration */}
-                <tr className="hover:bg-slate-50/60 transition-colors">
+                <tr className="hover:bg-slate-50/70 transition-colors">
                   <td className="p-4 font-bold text-slate-700">Acceleration</td>
                   {([0, 1, 2] as const).map(idx => {
                     const ev = slots[idx]
                     if (!ev) return <td key={idx} className="p-4 text-center text-slate-300">-</td>
-                    return <td key={idx} className="p-4 text-center font-medium text-slate-800">{ev.acceleration}</td>
+                    return <td key={idx} className="p-4 text-center font-bold text-slate-900 font-mono">{ev.acceleration}</td>
                   })}
                 </tr>
 
+                {/* Section Header: Reliability & Ratings */}
+                <tr className="bg-slate-50/90 border-t border-b border-slate-200/80">
+                  <td colSpan={4} className="py-2.5 px-4 font-bold text-xs uppercase tracking-wider text-emerald-900 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
+                    🛡️ Warranty & User Satisfaction
+                  </td>
+                </tr>
+
                 {/* Warranty */}
-                <tr className="hover:bg-slate-50/60 transition-colors">
+                <tr className="hover:bg-slate-50/70 transition-colors">
                   <td className="p-4 font-bold text-slate-700">Battery & Vehicle Warranty</td>
                   {([0, 1, 2] as const).map(idx => {
                     const ev = slots[idx]
                     if (!ev) return <td key={idx} className="p-4 text-center text-slate-300">-</td>
-                    return <td key={idx} className="p-4 text-center font-bold text-slate-700 text-xs">{ev.warranty}</td>
+                    return (
+                      <td key={idx} className="p-4 text-center">
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200">
+                          {ev.warranty}
+                        </span>
+                      </td>
+                    )
                   })}
                 </tr>
+
+                {/* User Rating */}
+                {(() => {
+                  const ratingSpec = specs.find(s => s.key === 'rating')
+                  if (!ratingSpec) return null
+                  const winnerIdx = getWinner('rating')
+                  return (
+                    <tr className="hover:bg-slate-50/70 transition-colors">
+                      <td className="p-4 font-bold text-slate-700">{ratingSpec.label}</td>
+                      {([0, 1, 2] as const).map(idx => {
+                        const ev = slots[idx]
+                        if (!ev) return <td key={idx} className="p-4 text-center text-slate-300">-</td>
+                        const isWinner = winnerIdx === idx
+                        return (
+                          <td key={idx} className={`p-4 text-center font-bold font-mono ${
+                            isWinner ? 'bg-emerald-50/80 text-emerald-900 font-black border-x border-emerald-100/70' : 'text-slate-800'
+                          }`}>
+                            ⭐ {ev.rating} / 5
+                            {isWinner && <span className="ml-1.5 inline-block text-xs">🏆</span>}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })()}
 
               </tbody>
             </table>

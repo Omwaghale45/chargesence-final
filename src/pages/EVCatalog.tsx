@@ -322,7 +322,7 @@ export default function EVCatalog() {
                   <Link
                     to="/route-planner"
                     className="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-600 text-[11px] font-bold transition-all flex items-center gap-1"
-                    title="Simulate route in MP Route Planner"
+                    title="Simulate route in Planner"
                   >
                     <Navigation className="w-3 h-3 text-emerald-600" />
                     <span>Route</span>
