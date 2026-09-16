@@ -63,9 +63,17 @@ function generateAlerts(pincodes: any[]): Alert[] {
 }
 
 export default function LoadSheddingAlerts() {
-  const { pincodes } = MOCK_DB
+  const { pincodes, stations } = MOCK_DB
   const { user, role, managedStations } = useAuth()
   const isManager = role === 'station_manager'
+
+  const targetStations = isManager
+    ? managedStations
+    : stations
+
+  const [selectedStationId, setSelectedStationId] = useState<string>(targetStations[0]?.id || stations[0].id)
+  const currentStation = targetStations.find(s => s.id === selectedStationId) || targetStations[0] || stations[0]
+  const currentStationPincode = pincodes.find(p => p.id === currentStation.pincodeId) || pincodes[0]
 
   const allAlerts = generateAlerts(pincodes)
   const targetAlerts = isManager
@@ -76,6 +84,10 @@ export default function LoadSheddingAlerts() {
     : allAlerts
 
   const [alerts, setAlerts] = useState<Alert[]>(targetAlerts.length > 0 ? targetAlerts : allAlerts)
+  const [stationFilter, setStationFilter] = useState<'all' | 'selected'>('selected')
+
+  // Station specific alert status
+  const stationAlert = alerts.find(a => a.pincode === currentStationPincode.pincode)
 
   // Alert Explanation States
   const [activeReportId, setActiveReportId] = useState<string | null>(null)
@@ -120,6 +132,10 @@ Keep the response under 150 words and professional.`
   const warnings = alerts.filter(a => a.level === '90%' && !a.resolved).length
   const resolved = alerts.filter(a => a.resolved).length
 
+  const displayedAlerts = stationFilter === 'selected'
+    ? alerts.filter(a => a.pincode === currentStationPincode.pincode)
+    : alerts
+
   const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08 } } }
   const item = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0 } }
 
@@ -144,12 +160,87 @@ Keep the response under 150 words and professional.`
             {isManager ? 'Owned Station Feeder Load Alerts' : 'Dynamic Load Shedding Alerts'}
           </h1>
           <p className="text-slate-600 text-sm mt-1 max-w-2xl">
-            {isManager
-              ? `Real-time feeder warnings and transformer overload protection for ${managedStations.map(s => s.name).join(', ')}.`
-              : 'Prioritized charger protection with tiered alerts to prevent transformer thermal trips across Indore.'}
+            Monitor real-time feeder warnings, transformer thermal trips, and trigger dynamic throttling per charging station.
           </p>
         </motion.div>
       </div>
+
+      {/* Station Specific Alert Inspector */}
+      <motion.div variants={item} className="p-6 rounded-3xl bg-slate-50 border border-slate-200 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className={`p-3 rounded-2xl text-white shadow-sm ${stationAlert && !stationAlert.resolved ? (stationAlert.level === '95%' ? 'bg-red-600' : 'bg-amber-600') : 'bg-emerald-600'}`}>
+              <Siren size={22} />
+            </div>
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Station Telemetry & Alert Target</span>
+              <h3 className="font-extrabold text-slate-900 text-lg">{currentStation.name}</h3>
+              <p className="text-xs text-slate-500">{currentStation.operator} • Feeder: {currentStationPincode.area} ({currentStationPincode.pincode})</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <label className="text-xs font-bold text-slate-700 whitespace-nowrap">Audit Station:</label>
+            <select
+              value={selectedStationId}
+              onChange={(e) => setSelectedStationId(e.target.value)}
+              className="px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-500 shadow-sm max-w-xs truncate"
+            >
+              {targetStations.map(s => (
+                <option key={s.id} value={s.id}>{s.name} ({s.operator})</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Station Alert Details */}
+        <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div className="flex items-center gap-2">
+              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
+                stationAlert && !stationAlert.resolved
+                  ? (stationAlert.level === '95%' ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-amber-100 text-amber-700 border border-amber-300')
+                  : 'bg-emerald-100 text-emerald-700 border border-emerald-300'
+              }`}>
+                {stationAlert && !stationAlert.resolved ? `Feeder Overload Alert (${stationAlert.level})` : 'Feeder Normal (Safe Operations)'}
+              </span>
+              <span className="text-xs text-slate-500">Live SCADA Sampling</span>
+            </div>
+
+            {stationAlert && !stationAlert.resolved && (
+              <button
+                onClick={() => resolveAlert(stationAlert.id)}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors self-start sm:self-auto flex items-center gap-1.5"
+              >
+                <CheckCircle size={14} /> Trigger Load Mitigation & Mark Resolved
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Feeder Current</span>
+              <span className="text-base font-extrabold text-slate-900 font-space">{stationAlert ? stationAlert.telemetry.current : 240} A</span>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Line Voltage</span>
+              <span className="text-base font-extrabold text-slate-900 font-space">{stationAlert ? stationAlert.telemetry.voltage : 412} V</span>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Harmonic THD-I</span>
+              <span className="text-base font-extrabold text-slate-900 font-space">{stationAlert ? stationAlert.telemetry.thd : 3.8}%</span>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Power Factor</span>
+              <span className="text-base font-extrabold text-slate-900 font-space">{stationAlert ? stationAlert.telemetry.powerFactor : 0.98}</span>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Thermal Aging (θ)</span>
+              <span className="text-base font-extrabold text-amber-600 font-space">{stationAlert ? `${stationAlert.telemetry.thermalDegradation}x` : '1.0x'}</span>
+            </div>
+          </div>
+        </div>
+      </motion.div>
 
       {/* KPI Cards */}
       <motion.div variants={container} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -195,13 +286,34 @@ Keep the response under 150 words and professional.`
         </div>
       </motion.div>
 
-      {/* Alert Feed */}
+      {/* Alert Feed with Filter */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-bold text-slate-900 text-base">
-            {isManager ? 'Live Incident Alerts for Owned Station Feeders' : 'Live Incident Alerts'}
-          </h2>
-          <span className="text-xs text-slate-500 font-medium">{alerts.length} Total Alerts</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-slate-900 text-base">
+              {isManager ? 'Live Incident Alerts for Owned Station Feeders' : 'Live Incident Alerts'}
+            </h2>
+            <span className="text-xs text-slate-500 font-medium">{displayedAlerts.length} Active / Monitored Incidents</span>
+          </div>
+
+          <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+            <button
+              onClick={() => setStationFilter('selected')}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all text-xs ${
+                stationFilter === 'selected' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              This Station ({currentStation.name.substring(0, 14)}...)
+            </button>
+            <button
+              onClick={() => setStationFilter('all')}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all text-xs ${
+                stationFilter === 'all' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              All Grid Feeders ({alerts.length})
+            </button>
+          </div>
         </div>
 
         {alerts.length === 0 ? (

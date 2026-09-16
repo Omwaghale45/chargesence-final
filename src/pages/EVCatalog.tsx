@@ -28,83 +28,193 @@ interface EV {
 const evData: EV[] = [
   {
     id: 'ev-1', brand: 'Tata Motors', model: 'Curvv EV', type: 'car',
-    image: 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=600&auto=format&fit=crop&q=80',
+    image: '/images/ev/curvv-ev.png',
     priceMin: 17.49, priceMax: 21.99, range: 502, battery: 55,
     chargeTime: { ac: '7.5h (7.2kW)', dc: '40m (10-80%)' },
     connector: ['CCS2', 'Type 2'],
-    motor: 123, topSpeed: 160, warranty: '8yr/160K km', rating: 4.8, reviews: 312,
-    color: '#059669', tag: 'Best Seller 2026', launch: '2024',
-    highlights: ['Acti.ev Architecture', 'V2L & V2V capable', '502 km certified range', 'Dual 12.3" screens']
+    motor: 123, topSpeed: 160, warranty: '8yr/160K km', rating: 4.9, reviews: 340,
+    color: '#059669', tag: 'Coupe SUV Flagship', launch: '2024',
+    highlights: ['Acti.ev Architecture', 'V2L & V2V bidirectional charging', '502 km ARAI certified range', 'Dual 12.3" cinematic screens']
   },
   {
-    id: 'ev-2', brand: 'Tata Motors', model: 'Nexon EV Long Range', type: 'car',
+    id: 'ev-2', brand: 'Tata Motors', model: 'Punch EV', type: 'car',
+    image: '/images/ev/punch-ev.png',
+    priceMin: 10.99, priceMax: 15.49, range: 421, battery: 35,
+    chargeTime: { ac: '5h (7.2kW)', dc: '56m (10-80%)' },
+    connector: ['CCS2', 'Type 2'],
+    motor: 90, topSpeed: 140, warranty: '8yr/160K km', rating: 4.8, reviews: 620,
+    color: '#0891B2', tag: 'Micro SUV Leader', launch: '2024',
+    highlights: ['Acti.ev Modular Sub-compact', 'Electronic Parking Brake with Auto-Hold', '10.25" Touchscreen with Arcade.ev', '360° Surround Camera & Frunk']
+  },
+  {
+    id: 'ev-3', brand: 'Tata Motors', model: 'Nexon EV Long Range', type: 'car',
     image: 'https://images.unsplash.com/photo-1550355291-bbee04a92027?w=600&auto=format&fit=crop&q=80',
     priceMin: 14.49, priceMax: 19.29, range: 465, battery: 45,
     chargeTime: { ac: '6h (7.2kW)', dc: '45m (10-80%)' },
     connector: ['CCS2', 'Type 2'],
     motor: 106, topSpeed: 150, warranty: '8yr/160K km', rating: 4.7, reviews: 840,
-    color: '#0891B2', tag: 'Most Popular', launch: '2023',
+    color: '#0891B2', tag: 'Best Selling Electric SUV', launch: '2023',
     highlights: ['Arcade.ev App Suite', 'Paddle shifters regen', 'Electronic parking brake', 'V2V reverse charge']
   },
   {
-    id: 'ev-3', brand: 'MG Motor', model: 'Windsor EV (BaaS)', type: 'car',
+    id: 'ev-4', brand: 'Tata Motors', model: 'Tiago EV', type: 'car',
+    image: 'https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?w=600&auto=format&fit=crop&q=80',
+    priceMin: 7.99, priceMax: 11.89, range: 315, battery: 24,
+    chargeTime: { ac: '3.6h (7.2kW)', dc: '57m (10-80%)' },
+    connector: ['CCS2', 'Type 2'],
+    motor: 55, topSpeed: 120, warranty: '8yr/160K km', rating: 4.6, reviews: 1100,
+    color: '#10B981', tag: 'Most Affordable Car', launch: '2023',
+    highlights: ['Ziptron High Voltage Tech', 'Multi-mode Regenerative Braking', 'Harman 8-Speaker Audio', 'ZConnect Connected Car Suite']
+  },
+  {
+    id: 'ev-5', brand: 'MG Motor', model: 'Windsor EV (BaaS)', type: 'car',
     image: 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=600&auto=format&fit=crop&q=80',
     priceMin: 9.99, priceMax: 15.49, range: 331, battery: 38,
     chargeTime: { ac: '6.5h (3.3kW)', dc: '40m (10-80%)' },
     connector: ['CCS2', 'Type 2'],
-    motor: 100, topSpeed: 140, warranty: 'Lifetime Battery', rating: 4.6, reviews: 420,
+    motor: 100, topSpeed: 140, warranty: 'Lifetime Battery', rating: 4.7, reviews: 420,
     color: '#7C3AED', tag: 'BaaS Gamechanger', launch: '2024',
     highlights: ['Battery as a Service (₹3.5/km)', '135° Aero Lounge Seats', '15.6" GrandView Display', 'IP67 Battery Pack']
   },
   {
-    id: 'ev-4', brand: 'Mahindra', model: 'XEV 9e Flagship', type: 'car',
+    id: 'ev-6', brand: 'MG Motor', model: 'ZS EV Executive', type: 'car',
+    image: 'https://images.unsplash.com/photo-1563720223185-11003d516935?w=600&auto=format&fit=crop&q=80',
+    priceMin: 18.98, priceMax: 25.44, range: 461, battery: 50.3,
+    chargeTime: { ac: '8.5h (7.4kW)', dc: '60m (10-80%)' },
+    connector: ['CCS2', 'Type 2'],
+    motor: 130, topSpeed: 175, warranty: '8yr/160K km', rating: 4.7, reviews: 510,
+    color: '#2563EB', tag: 'Executive Crossover', launch: '2023',
+    highlights: ['50.3 kWh Prismatic Cell Pack', 'Level 2 ADAS Suite', 'Dual-pane Panoramic Sunroof', 'i-SMART 75+ Connected Features']
+  },
+  {
+    id: 'ev-7', brand: 'MG Motor', model: 'Comet EV Urban', type: 'car',
+    image: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=600&auto=format&fit=crop&q=80',
+    priceMin: 6.99, priceMax: 9.40, range: 230, battery: 17.3,
+    chargeTime: { ac: '7h (3.3kW)', dc: '3.5h (7.4kW AC)' },
+    connector: ['Type 2'],
+    motor: 31, topSpeed: 100, warranty: '8yr/120K km', rating: 4.5, reviews: 380,
+    color: '#F59E0B', tag: 'Smart Urban Commuter', launch: '2023',
+    highlights: ['Ultra Compact 4.2m Turning Radius', 'Dual 10.25" Floating Screens', 'GSEV Platform', 'Fast Home Charging Compatibility']
+  },
+  {
+    id: 'ev-8', brand: 'Mahindra', model: 'XEV 9e Flagship', type: 'car',
     image: 'https://images.unsplash.com/photo-1583121274602-3e2820c69888?w=600&auto=format&fit=crop&q=80',
     priceMin: 21.90, priceMax: 29.50, range: 650, battery: 79,
     chargeTime: { ac: '8h (11kW)', dc: '20m (175kW)' },
     connector: ['CCS2', 'Type 2'],
     motor: 210, topSpeed: 200, warranty: '8yr/200K km', rating: 4.9, reviews: 180,
-    color: '#DC2626', tag: 'Hyper Performance', launch: '2025',
+    color: '#DC2626', tag: 'Hyper Performance SUV', launch: '2025',
     highlights: ['INGLO Platform', 'Triple screen cockpit', '175 kW ultra-fast charge', 'Harman Kardon 16 speakers']
   },
   {
-    id: 'ev-5', brand: 'Mahindra', model: 'BE 6e Electric SUV', type: 'car',
+    id: 'ev-9', brand: 'Mahindra', model: 'BE 6e Electric SUV', type: 'car',
     image: 'https://images.unsplash.com/photo-1606664515524-ed2f786a0bd6?w=600&auto=format&fit=crop&q=80',
     priceMin: 18.90, priceMax: 26.90, range: 550, battery: 59,
     chargeTime: { ac: '6.5h (11kW)', dc: '20m (175kW)' },
     connector: ['CCS2', 'Type 2'],
     motor: 170, topSpeed: 180, warranty: '8yr/160K km', rating: 4.8, reviews: 95,
     color: '#2563EB', tag: 'Sport Crossover', launch: '2025',
-    highlights: ['Semi-Active suspension', 'Level 2+ ADAS', 'Blade LFP Chemistry', 'Panoramic solar roof']
+    highlights: ['Semi-Active suspension', 'Level 2+ ADAS', 'Blade LFP Chemistry', 'Panoramic solar glass roof']
   },
   {
-    id: 'ev-6', brand: 'Ather Energy', model: '450 Apex', type: 'scooter',
-    image: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=600&auto=format&fit=crop&q=80',
-    priceMin: 1.89, priceMax: 1.89, range: 157, battery: 3.7,
-    chargeTime: { ac: '5.5h (Home)', dc: '1.5 km/min (Grid)' },
-    connector: ['Ather Grid', 'Type 2 Adaptable'],
-    motor: 7.0, topSpeed: 100, warranty: '5yr/60K km', rating: 4.8, reviews: 520,
-    color: '#059669', tag: 'Flagship Scooter', launch: '2024',
-    highlights: ['Warp+ Mode (0-40 in 2.9s)', 'Magic Twist Regen Throttle', 'Indium Blue transparent panels', 'Google Maps Dash']
+    id: 'ev-10', brand: 'Mahindra', model: 'XUV400 EV Pro', type: 'car',
+    image: 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=600&auto=format&fit=crop&q=80',
+    priceMin: 15.49, priceMax: 19.39, range: 456, battery: 39.4,
+    chargeTime: { ac: '6.5h (7.2kW)', dc: '50m (50kW)' },
+    connector: ['CCS2', 'Type 2'],
+    motor: 110, topSpeed: 150, warranty: '8yr/160K km', rating: 4.6, reviews: 290,
+    color: '#059669', tag: 'Spacious Family SUV', launch: '2024',
+    highlights: ['0-100 km/h in 8.3s', 'Dual 10.25" Screens', 'AdrenoX Connected Mobility', 'Spacious 378L Boot Space']
   },
   {
-    id: 'ev-7', brand: 'Ola Electric', model: 'S1 Pro Gen 3', type: 'scooter',
-    image: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=600&auto=format&fit=crop&q=80',
-    priceMin: 1.34, priceMax: 1.54, range: 250, battery: 4.2,
-    chargeTime: { ac: '6.5h (Home)', dc: '75 km/15m (Hypercharger)' },
-    connector: ['Ola Hypercharger', '16A Plug'],
-    motor: 11.0, topSpeed: 120, warranty: '8yr/80K km', rating: 4.5, reviews: 1200,
-    color: '#D97706', tag: 'Longest 2W Range', launch: '2026',
-    highlights: ['250 km True Range', 'MoveOS 6.0 AI', '0-40 in 2.1s', 'Party Mode & Cruise Control']
+    id: 'ev-11', brand: 'Hyundai', model: 'Ioniq 5 Flagship', type: 'car',
+    image: 'https://images.unsplash.com/photo-1593941707874-ef25b8b4a92b?w=600&auto=format&fit=crop&q=80',
+    priceMin: 46.05, priceMax: 46.05, range: 631, battery: 72.6,
+    chargeTime: { ac: '6.9h (11kW)', dc: '18m (350kW 800V)' },
+    connector: ['CCS2', 'Type 2'],
+    motor: 160, topSpeed: 185, warranty: '8yr/160K km', rating: 4.9, reviews: 215,
+    color: '#4F46E5', tag: '800V Supercharging Leader', launch: '2023',
+    highlights: ['800V E-GMP Architecture', '18 min 10-80% Ultra-fast DC Charge', 'V2L (3.6 kW output for appliances)', 'Relaxation Comfort Seats']
   },
   {
-    id: 'ev-8', brand: 'BYD', model: 'Seal EV Performance', type: 'car',
+    id: 'ev-12', brand: 'BYD', model: 'Seal EV Performance', type: 'car',
     image: 'https://images.unsplash.com/photo-1617531653332-bd46c16f4d68?w=600&auto=format&fit=crop&q=80',
     priceMin: 41.00, priceMax: 53.00, range: 650, battery: 82.5,
     chargeTime: { ac: '8h (11kW)', dc: '37m (150kW)' },
     connector: ['CCS2', 'Type 2'],
     motor: 390, topSpeed: 180, warranty: '8yr/160K km', rating: 4.9, reviews: 140,
-    color: '#0891B2', tag: 'Luxury Sedan', launch: '2024',
-    highlights: ['0-100 in 3.8s AWD', 'CTB (Cell-to-Body) Tech', 'Blade Battery (Safest)', '15.6" Rotating Screen']
+    color: '#0891B2', tag: 'Luxury Sports Sedan', launch: '2024',
+    highlights: ['0-100 in 3.8s Dual Motor AWD', 'CTB (Cell-to-Body) Structural Battery', 'Blade Battery (Safest Nail-Penetration Proof)', '15.6" Rotating Center Console']
+  },
+  {
+    id: 'ev-13', brand: 'BYD', model: 'Atto 3 Dynamic', type: 'car',
+    image: 'https://images.unsplash.com/photo-1542362567-b07e54358753?w=600&auto=format&fit=crop&q=80',
+    priceMin: 24.99, priceMax: 33.99, range: 521, battery: 60.48,
+    chargeTime: { ac: '9.5h (7kW)', dc: '50m (80kW)' },
+    connector: ['CCS2', 'Type 2'],
+    motor: 150, topSpeed: 160, warranty: '8yr/160K km', rating: 4.8, reviews: 310,
+    color: '#059669', tag: 'Global EV Benchmark', launch: '2023',
+    highlights: ['e-Platform 3.0', 'VTOL Mobile Powerstation', 'Gym-themed ergonomic interior', '5-Star Euro NCAP Safety']
+  },
+  {
+    id: 'ev-14', brand: 'Ather Energy', model: '450 Apex', type: 'scooter',
+    image: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=600&auto=format&fit=crop&q=80',
+    priceMin: 1.89, priceMax: 1.89, range: 157, battery: 3.7,
+    chargeTime: { ac: '5.5h (Home)', dc: '1.5 km/min (Grid)' },
+    connector: ['Ather Grid', 'Type 2 Adaptable'],
+    motor: 7.0, topSpeed: 100, warranty: '5yr/60K km', rating: 4.8, reviews: 520,
+    color: '#059669', tag: 'Flagship Performance', launch: '2024',
+    highlights: ['Warp+ Mode (0-40 in 2.9s)', 'Magic Twist Regen Throttle', 'Indium Blue transparent panels', 'Google Maps Dash']
+  },
+  {
+    id: 'ev-15', brand: 'Ather Energy', model: 'Rizta Family Scooter', type: 'scooter',
+    image: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=600&auto=format&fit=crop&q=80',
+    priceMin: 1.10, priceMax: 1.45, range: 160, battery: 3.7,
+    chargeTime: { ac: '6h (Home)', dc: '1 km/min (Grid)' },
+    connector: ['Ather Grid', '16A Plug'],
+    motor: 4.3, topSpeed: 80, warranty: '5yr/60K km', rating: 4.7, reviews: 450,
+    color: '#0891B2', tag: 'Comfort Family Scooter', launch: '2024',
+    highlights: ['Largest Single Seat in India', '34L Underseat Storage + Frunk', 'SkidControl Traction Tech', 'FallSafe Auto Motor Cutoff']
+  },
+  {
+    id: 'ev-16', brand: 'Ola Electric', model: 'S1 Pro Gen 3', type: 'scooter',
+    image: 'https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?w=600&auto=format&fit=crop&q=80',
+    priceMin: 1.34, priceMax: 1.54, range: 250, battery: 4.2,
+    chargeTime: { ac: '6.5h (Home)', dc: '75 km/15m (Hypercharger)' },
+    connector: ['Ola Hypercharger', '16A Plug'],
+    motor: 11.0, topSpeed: 120, warranty: '8yr/80K km', rating: 4.5, reviews: 1200,
+    color: '#D97706', tag: 'Longest 2W Range', launch: '2026',
+    highlights: ['250 km True Range', 'MoveOS 6.0 AI', '0-40 in 2.1s Hyper Mode', 'Party Mode & Cruise Control']
+  },
+  {
+    id: 'ev-17', brand: 'TVS', model: 'iQube ST Electric', type: 'scooter',
+    image: 'https://images.unsplash.com/photo-1558980664-769d59546b3d?w=600&auto=format&fit=crop&q=80',
+    priceMin: 1.25, priceMax: 1.55, range: 150, battery: 5.1,
+    chargeTime: { ac: '4.5h (950W)', dc: '2.5h (1.5kW Fast)' },
+    connector: ['Type 2 Adaptable', '16A Plug'],
+    motor: 4.4, topSpeed: 82, warranty: '3yr/50K km', rating: 4.7, reviews: 890,
+    color: '#2563EB', tag: 'Trusted Reliability', launch: '2024',
+    highlights: ['7" Touchscreen SmartXonnect', 'Alexa Skill Integration', '32L Helmet Storage Space', 'IP67 Rated Water Resistance']
+  },
+  {
+    id: 'ev-18', brand: 'Ultraviolette', model: 'F77 Mach 2 Recon', type: 'bike',
+    image: 'https://images.unsplash.com/photo-1558981408-db0ecd8a1ee4?w=600&auto=format&fit=crop&q=80',
+    priceMin: 2.99, priceMax: 3.99, range: 323, battery: 10.3,
+    chargeTime: { ac: '5h (Home Boost)', dc: '60m (12kW Supernova)' },
+    connector: ['Type 2 Adaptable', 'Boost Charger'],
+    motor: 30.0, topSpeed: 155, warranty: '8yr/800K km', rating: 4.9, reviews: 160,
+    color: '#DC2626', tag: 'Performance Electric Motorcycle', launch: '2024',
+    highlights: ['10.3 kWh SRB Battery', '100 Nm Instant Torque (0-60 in 2.8s)', 'Dynamic 10-Level Regen & Ballistic Mode', 'Aviation-grade Aluminium Frame']
+  },
+  {
+    id: 'ev-19', brand: 'Revolt', model: 'RV400 BRZ', type: 'bike',
+    image: 'https://images.unsplash.com/photo-1558981854-3e9160988e73?w=600&auto=format&fit=crop&q=80',
+    priceMin: 1.38, priceMax: 1.49, range: 150, battery: 3.24,
+    chargeTime: { ac: '4.5h (15A Home)', dc: 'Removable Swappable Pack' },
+    connector: ['Removable Battery', '15A Socket'],
+    motor: 3.0, topSpeed: 85, warranty: '5yr/75K km', rating: 4.6, reviews: 670,
+    color: '#7C3AED', tag: 'Commuter E-Motorcycle', launch: '2024',
+    highlights: ['Removable Battery Pack for Indoor Charging', 'MyRevolt App Geo-fencing', 'Eco/Normal/Sport Drive Modes', 'Low Running Cost ₹0.25/km']
   }
 ]
 

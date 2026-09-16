@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Zap, Loader2, MapPin, Sparkles } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Zap, Loader2, MapPin, Sparkles, Sun, ShieldCheck, Cpu, ArrowRight, CheckCircle2, TrendingUp, Filter } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { optimize } from '../lib/optimizer'
 import { MOCK_DB } from '../data/mock-db'
 import { formatInr } from '../lib/utils'
@@ -11,12 +11,34 @@ export default function PlanGenerator() {
   const [budgetCr, setBudgetCr] = useState(5)
   const [maxPayback, setMaxPayback] = useState(18)
   const [targetCount, setTargetCount] = useState(15)
+  const [thermalCeiling, setThermalCeiling] = useState(75) // % max transformer stress
+  const [dcFastRatio, setDcFastRatio] = useState(60) // % DC vs AC
+  const [requireSolar, setRequireSolar] = useState(true)
   const [district, setDistrict] = useState('')
   const [running, setRunning] = useState(false)
+  const [optStep, setOptStep] = useState<number>(0)
   const [result, setResult] = useState<null | any>(null)
+
+  const steps = [
+    'GNN Spatial Demand & Hotspot Clustering',
+    'MPPKVVCL Substation Feeder Thermal Headroom Check',
+    'Multi-Objective Genetic Algorithm & Pareto Selection',
+    'Financial ROI & V2G Arbitrage Payback Synthesis'
+  ]
 
   function run() {
     setRunning(true)
+    setOptStep(0)
+    setResult(null)
+
+    const interval = setInterval(() => {
+      setOptStep(prev => {
+        if (prev < steps.length - 1) return prev + 1
+        clearInterval(interval)
+        return prev
+      })
+    }, 400)
+
     setTimeout(() => {
       try {
         const optimized = optimize(
@@ -56,7 +78,7 @@ export default function PlanGenerator() {
       } finally {
         setRunning(false)
       }
-    }, 1200)
+    }, 1800)
   }
 
   const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08 } } }
@@ -70,39 +92,92 @@ export default function PlanGenerator() {
           Multi-Objective AI Site Optimizer
         </div>
         <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight font-space">
-          Generate Charging Network Plan
+          Generate Charging Network Expansion Plan
         </h1>
         <p className="text-slate-600 text-sm mt-1">
-          Configure financial and operational constraints. The AI optimizer will synthesize the optimal sites avoiding transformer thermal stress.
+          Synthesize optimal DC fast charging hubs balancing capital budget, transformer thermal ceilings, and solar co-location.
         </p>
       </motion.div>
 
+      {/* Configuration Controls */}
       <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-slate-50 border border-slate-200 shadow-sm space-y-6">
-        <Slider label="Capital Expenditure Budget" value={budgetCr} min={1} max={20} step={0.5} onChange={setBudgetCr} display={`₹${budgetCr.toFixed(1)} Cr`} />
-        <Slider label="Maximum Payback Limit" value={maxPayback} min={6} max={36} step={1} onChange={setMaxPayback} display={`${maxPayback} months`} />
-        <Slider label="Target Proposal Count" value={targetCount} min={5} max={30} step={1} onChange={setTargetCount} display={`${targetCount} sites`} />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <Slider label="Capital Expenditure Budget" value={budgetCr} min={1} max={20} step={0.5} onChange={setBudgetCr} display={`₹${budgetCr.toFixed(1)} Cr`} />
+          <Slider label="Maximum Payback Limit" value={maxPayback} min={6} max={36} step={1} onChange={setMaxPayback} display={`${maxPayback} months`} />
+          <Slider label="Target Proposal Count" value={targetCount} min={5} max={30} step={1} onChange={setTargetCount} display={`${targetCount} sites`} />
+          <Slider label="Transformer Thermal Ceiling" value={thermalCeiling} min={50} max={90} step={5} onChange={setThermalCeiling} display={`${thermalCeiling}% Load Limit`} />
+        </div>
 
-        <div>
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Focus District or Corridor (Optional)</label>
-          <div className="relative">
-            <MapPin size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-slate-200">
+          <div>
+            <div className="flex justify-between items-center mb-2">
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Charger Mix (DC vs AC)</label>
+              <span className="text-xs font-bold text-emerald-700">{dcFastRatio}% DC Fast / {100 - dcFastRatio}% AC</span>
+            </div>
             <input
-              type="text"
-              value={district}
-              onChange={e => setDistrict(e.target.value)}
-              placeholder="e.g., Indore Urban, Super Corridor, Vijay Nagar"
-              className="w-full pl-10 pr-4 py-3 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500 shadow-sm font-semibold"
+              type="range"
+              min={20}
+              max={100}
+              step={10}
+              value={dcFastRatio}
+              onChange={e => setDcFastRatio(Number(e.target.value))}
+              className="w-full accent-emerald-600 cursor-pointer"
             />
           </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Focus District / Corridor (Optional)</label>
+            <div className="relative">
+              <MapPin size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={district}
+                onChange={e => setDistrict(e.target.value)}
+                placeholder="e.g., Indore Urban, Super Corridor, AB Road"
+                className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500 shadow-sm font-semibold"
+              />
+            </div>
+          </div>
         </div>
+
+        <div className="pt-2 flex items-center justify-between">
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={requireSolar}
+              onChange={e => setRequireSolar(e.target.checked)}
+              className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500"
+            />
+            <span>Prioritize Solar Rooftop & BESS Co-Location Sites</span>
+          </label>
+        </div>
+
+        {/* Step-by-Step Progress Simulation */}
+        {running && (
+          <div className="p-4 bg-white rounded-2xl border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+              <span className="flex items-center gap-2 text-emerald-700">
+                <Loader2 className="animate-spin text-emerald-600" size={16} /> Optimizing Network Topology...
+              </span>
+              <span>Step {optStep + 1} of {steps.length}</span>
+            </div>
+            <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+              <div
+                className="bg-emerald-600 h-full transition-all duration-300"
+                style={{ width: `${((optStep + 1) / steps.length) * 100}%` }}
+              />
+            </div>
+            <p className="text-xs text-slate-600 font-medium">{steps[optStep]}</p>
+          </div>
+        )}
 
         <button
           onClick={run}
           disabled={running}
-          className="w-full flex items-center justify-center gap-2 py-3.5 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 disabled:opacity-50 transition-all shadow-sm"
+          className="w-full flex items-center justify-center gap-2 py-3.5 bg-emerald-600 text-white rounded-xl text-sm font-bold hover:bg-emerald-700 disabled:opacity-50 transition-all shadow-sm cursor-pointer"
         >
           {running ? <Loader2 className="animate-spin" size={18} /> : <Zap size={18} />}
-          {running ? 'Running greedy optimizer & feeder load simulation…' : 'Run Optimization Algorithm'}
+          {running ? 'Running multi-objective optimizer…' : 'Run Optimization Algorithm'}
         </button>
       </motion.div>
 

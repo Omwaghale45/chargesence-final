@@ -30,6 +30,7 @@ export default function CommunityScore() {
   const displayPincodes = targetPincodes.length > 0 ? targetPincodes : pincodes
 
   const [search, setSearch] = useState('')
+  const [selectedStation, setSelectedStation] = useState<string>(targetStations[0]?.id || stations[0].id)
 
   // Sliders for dynamic weights
   const [wDensity, setWDensity] = useState<number>(40)
@@ -261,6 +262,68 @@ Provide 3 tailored action steps (under 100 words total) focused on charger densi
           </div>
         </motion.div>
       </div>
+
+      {/* Station Specific Community Score Audit */}
+      {(() => {
+        const [selectedStationId, setSelectedStationId] = [selectedStation, setSelectedStation]
+        const currStation = targetStations.find(s => s.id === selectedStationId) || targetStations[0] || stations[0]
+        const currPin = pincodes.find(p => p.id === currStation.pincodeId) || pincodes[0]
+        const stationScore = computeCCS(currPin)
+        const stationGrade = getGrade(stationScore)
+
+        return (
+          <motion.div variants={item} className="p-6 rounded-3xl bg-slate-50 border border-slate-200 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-3 bg-emerald-600 text-white rounded-2xl shadow-sm">
+                  <Users size={22} />
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Station Community Equity Target</span>
+                  <h3 className="font-extrabold text-slate-900 text-lg">{currStation.name}</h3>
+                  <p className="text-xs text-slate-500">{currStation.operator} • Catchment Area: {currPin.area} ({currPin.pincode})</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                <label className="text-xs font-bold text-slate-700 whitespace-nowrap">Audit Station:</label>
+                <select
+                  value={selectedStation}
+                  onChange={(e) => setSelectedStation(e.target.value)}
+                  className="px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-500 shadow-sm max-w-xs truncate"
+                >
+                  {targetStations.map(s => (
+                    <option key={s.id} value={s.id}>{s.name} ({s.operator})</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-1">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Station Community Score</span>
+                <div className="text-2xl font-extrabold text-emerald-700 font-space mt-0.5">{stationScore} / 100</div>
+                <span className="text-[10px] text-emerald-600 font-medium">Grade {stationGrade.grade} ({stationGrade.label})</span>
+              </div>
+              <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Catchment Population</span>
+                <div className="text-2xl font-extrabold text-slate-900 font-space mt-0.5">{(currPin.population / 1000).toFixed(0)}k</div>
+                <span className="text-[10px] text-slate-500">Residential & Commercial</span>
+              </div>
+              <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">EV Adoption Rate</span>
+                <div className="text-2xl font-extrabold text-blue-700 font-space mt-0.5">{(currPin.evAdoptionIndex * 100).toFixed(1)}%</div>
+                <span className="text-[10px] text-blue-600 font-medium">Fleet Penetration Index</span>
+              </div>
+              <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Feeder Grid Headroom</span>
+                <div className="text-2xl font-extrabold text-purple-700 font-space mt-0.5">{Math.round((currPin.availableCapacityMW - currPin.peakDemandMW) * 1000)} kW</div>
+                <span className="text-[10px] text-purple-600 font-medium">Safe for Additional Chargers</span>
+              </div>
+            </div>
+          </motion.div>
+        )
+      })()}
 
       {/* Zone Scores Table with AI Advisor */}
       <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm space-y-4">

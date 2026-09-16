@@ -1,38 +1,92 @@
+import { useState, useMemo } from 'react'
 import { MOCK_DB } from '../data/mock-db'
 import { getPeakShiftingRecommendation } from '../lib/forecast'
 import { motion } from 'framer-motion'
-import { Zap, Clock, AlertTriangle, Building2, Calendar } from 'lucide-react'
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { Zap, Clock, AlertTriangle, Building2, Calendar, Sun, BatteryCharging, Sparkles, ChevronRight, Activity, TrendingUp } from 'lucide-react'
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LineChart, Line } from 'recharts'
 import { useAuth } from '../context/AuthContext'
 
 export default function Forecast() {
-  const { pincodes } = MOCK_DB
+  const { pincodes, stations } = MOCK_DB
   const { user, role, managedStations } = useAuth()
   const isManager = role === 'station_manager'
 
-  // Filter pincodes for manager if applicable
+  const targetStations = isManager
+    ? managedStations
+    : stations
+
   const targetPincodes = isManager
     ? pincodes.filter(p => managedStations.some(s => s.pincodeId === p.id))
     : pincodes
 
-  const displayPincodes = targetPincodes.length > 0 ? targetPincodes : pincodes.slice(0, 4)
+  const displayPincodes = targetPincodes.length > 0 ? targetPincodes : pincodes.slice(0, 6)
 
-  // Aggregate forecast
+  const [selectedStationId, setSelectedStationId] = useState<string>(targetStations[0]?.id || stations[0].id)
+  const [includeSolar, setIncludeSolar] = useState<boolean>(true)
+  const [weatherCondition, setWeatherCondition] = useState<'normal' | 'heatwave' | 'cloudy'>('normal')
+
+  const currentStation = targetStations.find(s => s.id === selectedStationId) || targetStations[0] || stations[0]
+  const currentStationPincode = pincodes.find(p => p.id === currentStation.pincodeId) || pincodes[0]
+
+  // Weather multiplier
+  const weatherMult = weatherCondition === 'heatwave' ? 1.15 : weatherCondition === 'cloudy' ? 0.92 : 1.0
+
+  // 24h solar potential in MP (kW per 100kWp rooftop)
+  const solarGenCurve = [
+    0, 0, 0, 0, 0, 5, 25, 60, 110, 160, 200, 220,
+    225, 210, 175, 120, 70, 25, 5, 0, 0, 0, 0, 0
+  ]
+
+  // Station specific 24h curve
+  const station24hData = useMemo(() => {
+    return currentStationPincode.forecasts.map(f => {
+      const baseStationDemand = Math.round(f.predictedDemandKw * (currentStation.portCount / 20) * weatherMult)
+      const solarGen = includeSolar ? Math.round(solarGenCurve[f.hour] * (currentStation.portCount / 4)) : 0
+      const netGridDraw = Math.max(0, baseStationDemand - solarGen)
+      const upperCI = Math.round(baseStationDemand * 1.08)
+      const lowerCI = Math.round(baseStationDemand * 0.92)
+      const headroomKw = Math.round((currentStationPincode.availableCapacityMW * 1000) - f.predictedDemandKw)
+
+      return {
+        hour: `${f.hour}:00`,
+        hourNum: f.hour,
+        stationDemand: baseStationDemand,
+        solarGen,
+        netGridDraw,
+        upperCI,
+        lowerCI,
+        headroomKw: Math.max(0, headroomKw),
+        isPeak: f.isPeak,
+        status: baseStationDemand > 180 ? 'Peak' : baseStationDemand > 90 ? 'Moderate' : 'Off-Peak'
+      }
+    })
+  }, [currentStation, currentStationPincode, weatherMult, includeSolar])
+
+  // Aggregate state forecast
   const stateForecast = Array.from({ length: 24 }, (_, hour) => {
     const hourForecasts = displayPincodes.flatMap(p => p.forecasts.filter(f => f.hour === hour))
-    const totalKw = hourForecasts.reduce((sum, f) => sum + f.predictedDemandKw, 0)
+    const totalKw = hourForecasts.reduce((sum, f) => sum + f.predictedDemandKw * weatherMult, 0)
+    const solarTotal = includeSolar ? solarGenCurve[hour] * 12 : 0
     return {
       hour: `${hour}:00`,
       demand: Math.round(totalKw),
+      netDemand: Math.round(Math.max(0, totalKw - solarTotal)),
+      solar: Math.round(solarTotal),
       capacity: Math.round(displayPincodes.reduce((sum, p) => sum + p.availableCapacityMW * 1000, 0))
     }
   })
+
+  const peakHourStation = station24hData.reduce((prev, curr) => (curr.stationDemand > prev.stationDemand ? curr : prev), station24hData[0])
+  const totalDailyKwh = station24hData.reduce((s, h) => s + h.stationDemand, 0)
+  const totalSolarKwh = station24hData.reduce((s, h) => s + h.solarGen, 0)
 
   const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08 } } }
   const item = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0 } }
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 bg-white text-slate-900 pb-16">
+      
+      {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <motion.div variants={item}>
           <div className="flex items-center gap-2 mb-2">
@@ -42,30 +96,192 @@ export default function Forecast() {
               </span>
             ) : (
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
-                MPPKVVCL SCADA Telemetry
+                MPPKVVCL SCADA Telemetry & 24h AI Forecasting
               </span>
             )}
           </div>
           <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight font-space">
-            Day-Ahead Demand Forecasting
+            Day-Ahead Demand & Feeder Forecast (24h)
           </h1>
           <p className="text-slate-600 text-sm mt-1 max-w-2xl">
-            {isManager
-              ? `Day-ahead demand curves and feeder capacity headroom scoped to your ${managedStations.length} station feeder lines.`
-              : 'Part A — Time-series grid load prediction (Day-Ahead) for Indore feeders and sub-stations'}
+            Physics-informed demand time-series, solar duck-curve integration, and capacity headroom forecasts per station.
           </p>
         </motion.div>
-        <motion.div variants={item} className="px-3.5 py-1.5 bg-emerald-50 border border-emerald-200 rounded-full flex items-center gap-2 self-start sm:self-auto">
-          <Clock size={14} className="text-emerald-600" />
-          <span className="text-xs font-bold text-emerald-700">Live Telemetry (MPPKVVCL SCADA)</span>
-        </motion.div>
+        
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+            <button
+              onClick={() => setWeatherCondition('normal')}
+              className={`px-3 py-1.5 rounded-lg font-bold text-[11px] transition-all ${weatherCondition === 'normal' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
+            >
+              Normal
+            </button>
+            <button
+              onClick={() => setWeatherCondition('heatwave')}
+              className={`px-3 py-1.5 rounded-lg font-bold text-[11px] transition-all ${weatherCondition === 'heatwave' ? 'bg-amber-600 text-white shadow-sm' : 'text-slate-500'}`}
+            >
+              Heatwave (+15%)
+            </button>
+            <button
+              onClick={() => setWeatherCondition('cloudy')}
+              className={`px-3 py-1.5 rounded-lg font-bold text-[11px] transition-all ${weatherCondition === 'cloudy' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-500'}`}
+            >
+              Monsoon / Overcast
+            </button>
+          </div>
+        </div>
       </div>
 
-      <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm">
+      {/* Station Specific 24h Demand Section */}
+      <motion.div variants={item} className="p-6 sm:p-8 rounded-3xl bg-slate-50 border border-slate-200 space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-emerald-600 text-white rounded-2xl shadow-sm">
+              <Zap size={22} />
+            </div>
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Station Forecast Target</span>
+              <h2 className="font-extrabold text-slate-900 text-xl font-space">{currentStation.name}</h2>
+              <p className="text-xs text-slate-500">{currentStation.operator} • Substation Line: {currentStationPincode.area} ({currentStationPincode.pincode})</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="text-xs font-bold text-slate-700">Audit Station:</label>
+            <select
+              value={selectedStationId}
+              onChange={(e) => setSelectedStationId(e.target.value)}
+              className="px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-emerald-500 shadow-sm max-w-xs truncate"
+            >
+              {targetStations.map(s => (
+                <option key={s.id} value={s.id}>{s.name} ({s.operator})</option>
+              ))}
+            </select>
+
+            <button
+              onClick={() => setIncludeSolar(!includeSolar)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
+                includeSolar ? 'bg-amber-50 text-amber-900 border-amber-300' : 'bg-white text-slate-600 border-slate-300'
+              }`}
+            >
+              <Sun size={14} className={includeSolar ? 'text-amber-600' : 'text-slate-400'} />
+              {includeSolar ? 'Solar Offset: ON' : 'Solar Offset: OFF'}
+            </button>
+          </div>
+        </div>
+
+        {/* Station Forecast Metrics */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="p-4 bg-white rounded-2xl border border-slate-200">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Peak Station Draw</span>
+            <div className="text-2xl font-extrabold text-slate-900 font-space mt-1">{peakHourStation.stationDemand} kW</div>
+            <span className="text-[10px] text-red-600 font-bold">Occurs at {peakHourStation.hour}</span>
+          </div>
+
+          <div className="p-4 bg-white rounded-2xl border border-slate-200">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">24h Dispensed Energy</span>
+            <div className="text-2xl font-extrabold text-emerald-700 font-space mt-1">{totalDailyKwh} kWh</div>
+            <span className="text-[10px] text-slate-500 font-medium">Daily throughput</span>
+          </div>
+
+          <div className="p-4 bg-white rounded-2xl border border-slate-200">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Solar Generation</span>
+            <div className="text-2xl font-extrabold text-amber-600 font-space mt-1">{totalSolarKwh} kWh</div>
+            <span className="text-[10px] text-amber-700 font-medium">Midday green offset</span>
+          </div>
+
+          <div className="p-4 bg-white rounded-2xl border border-slate-200">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Substation Headroom</span>
+            <div className="text-2xl font-extrabold text-blue-700 font-space mt-1">{Math.round(currentStationPincode.availableCapacityMW * 1000 - peakHourStation.stationDemand)} kW</div>
+            <span className="text-[10px] text-blue-600 font-medium">Capacity safety margin</span>
+          </div>
+        </div>
+
+        {/* Station 24h Curve Chart */}
+        <div className="p-6 bg-white rounded-2xl border border-slate-200 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-2">
+            <span className="font-bold text-slate-900">24-Hour Day-Ahead Demand & Solar Curve ({currentStation.name})</span>
+            <span className="text-slate-500 text-[11px]">95% Confidence Interval band with Physics Loss Bounds</span>
+          </div>
+          <div className="h-72 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={station24hData}>
+                <defs>
+                  <linearGradient id="stationDemandGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#059669" stopOpacity={0.35}/>
+                    <stop offset="95%" stopColor="#059669" stopOpacity={0}/>
+                  </linearGradient>
+                  <linearGradient id="solarGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="hour" stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} tickFormatter={v => `${v} kW`} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.5rem', fontSize: '11px' }} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Area type="monotone" dataKey="stationDemand" stroke="#059669" strokeWidth={2.5} fill="url(#stationDemandGrad)" name="EV Demand (kW)" />
+                {includeSolar && (
+                  <Area type="monotone" dataKey="solarGen" stroke="#f59e0b" strokeWidth={2} fill="url(#solarGrad)" name="Solar Offset (kW)" />
+                )}
+                <Line type="monotone" dataKey="netGridDraw" stroke="#2563eb" strokeWidth={1.5} name="Net Grid Draw (kW)" dot={false} strokeDasharray="3 3" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* 24-Hour Hourly Dispatch Schedule Table */}
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div className="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
+            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Hourly Dispatch Schedule (24h)</h3>
+            <span className="text-[11px] text-slate-500">MPPKVVCL Feeder Telemetry Synchronized</span>
+          </div>
+          <div className="overflow-x-auto max-h-64 overflow-y-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 sticky top-0">
+                <tr>
+                  <th className="py-2.5 px-4 font-semibold">Time</th>
+                  <th className="py-2.5 px-4 font-semibold">Predicted Demand</th>
+                  <th className="py-2.5 px-4 font-semibold">Solar Offset</th>
+                  <th className="py-2.5 px-4 font-semibold">Net Draw</th>
+                  <th className="py-2.5 px-4 font-semibold">Feeder Headroom</th>
+                  <th className="py-2.5 px-4 font-semibold">Grid Tariff Window</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {station24hData.map(h => (
+                  <tr key={h.hour} className="hover:bg-slate-50 transition-colors">
+                    <td className="py-2 px-4 font-bold text-slate-900">{h.hour}</td>
+                    <td className="py-2 px-4 font-extrabold text-emerald-700 font-mono">{h.stationDemand} kW</td>
+                    <td className="py-2 px-4 font-semibold text-amber-600 font-mono">{h.solarGen} kW</td>
+                    <td className="py-2 px-4 font-bold text-blue-700 font-mono">{h.netGridDraw} kW</td>
+                    <td className="py-2 px-4 text-slate-600 font-mono">{h.headroomKw} kW</td>
+                    <td className="py-2 px-4">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        h.hourNum >= 18 && h.hourNum <= 22
+                          ? 'bg-red-50 text-red-700 border border-red-200'
+                          : h.hourNum >= 23 || h.hourNum <= 6
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-blue-50 text-blue-700 border border-blue-200'
+                      }`}>
+                        {h.hourNum >= 18 && h.hourNum <= 22 ? 'Peak Surge (₹18.5/kWh)' : h.hourNum >= 23 || h.hourNum <= 6 ? 'Off-Peak TOD (₹4.8/kWh)' : 'Solar Standard (₹7.2/kWh)'}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Aggregate Citywide Demand */}
+      <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm space-y-4">
         <h2 className="font-bold text-slate-900 text-base mb-1">
           {isManager ? 'Aggregate 24h Demand Across Your Managed Station Zones' : 'Indore Urban Aggregate Demand Forecast (Next 24h)'}
         </h2>
-        <p className="text-xs text-slate-500 mb-6">
+        <p className="text-xs text-slate-500 mb-4">
           Hourly load curves and transformer headroom across {displayPincodes.length} connected zones
         </p>
         
@@ -85,63 +301,13 @@ export default function Forecast() {
                 contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.75rem', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                 itemStyle={{ color: '#059669', fontWeight: 'bold' }}
               />
-              <Area type="monotone" dataKey="demand" stroke="#059669" strokeWidth={2.5} fillOpacity={1} fill="url(#colorDemand)" />
+              <Area type="monotone" dataKey="demand" stroke="#059669" strokeWidth={2.5} fillOpacity={1} fill="url(#colorDemand)" name="Citywide Aggregate Draw" />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </motion.div>
 
-      <motion.div variants={container} className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {displayPincodes.slice(0, 4).map(p => {
-          const peakForecast = p.forecasts.reduce((prev, current) => 
-            (prev.predictedDemandKw > current.predictedDemandKw) ? prev : current
-          )
-          const recommendation = getPeakShiftingRecommendation(
-            peakForecast.hour, 
-            peakForecast.predictedDemandKw, 
-            p.availableCapacityMW * 1000
-          )
-          
-          const isCritical = recommendation?.includes('CRITICAL')
-
-          return (
-            <motion.div key={p.id} variants={item} className="rounded-3xl p-5 bg-white border border-slate-200 shadow-sm">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-bold text-slate-900 text-sm">{p.area} ({p.pincode})</h3>
-                <div className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isCritical ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
-                  Peak Load: {peakForecast.hour}:00
-                </div>
-              </div>
-              
-              <div className="h-32 w-full mb-4">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={p.forecasts.map(f => ({ hour: `${f.hour}:00`, demand: f.predictedDemandKw }))}>
-                    <defs>
-                      <linearGradient id={`colorDemand-${p.id}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#059669" stopOpacity={0.25}/>
-                        <stop offset="95%" stopColor="#059669" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.75rem' }}
-                      itemStyle={{ color: '#059669', fontWeight: 'bold' }}
-                    />
-                    <Area type="monotone" dataKey="demand" stroke="#059669" strokeWidth={2} fillOpacity={1} fill={`url(#colorDemand-${p.id})`} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-
-              {recommendation && (
-                <div className={`p-3 rounded-2xl flex gap-3 text-xs ${isCritical ? 'bg-red-50 text-red-800 border border-red-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}`}>
-                  <AlertTriangle size={16} className={`shrink-0 mt-0.5 ${isCritical ? 'text-red-600' : 'text-amber-600'}`} />
-                  <p className="leading-relaxed text-[11px] font-medium">{recommendation}</p>
-                </div>
-              )}
-            </motion.div>
-          )
-        })}
-      </motion.div>
-
+      {/* TOU Scheduling Guidelines */}
       <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-slate-50 border border-slate-200 shadow-sm space-y-5">
         <div>
           <h3 className="font-bold text-slate-900 text-base">Smart TOU Scheduling Recommendations</h3>

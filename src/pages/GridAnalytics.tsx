@@ -81,6 +81,19 @@ export default function GridAnalytics() {
   const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08 } } }
   const item = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0 } }
 
+  const [viewMode, setViewMode] = useState<'station' | 'feeder'>('station')
+  const [selectedStationId, setSelectedStationId] = useState<string>(targetStations[0]?.id || stations[0].id)
+  const currentStation = targetStations.find(s => s.id === selectedStationId) || targetStations[0] || stations[0]
+  const currentStationPincode = pincodes.find(p => p.id === currentStation.pincodeId) || pincodes[0]
+
+  // Station specific telemetry mock computations
+  const stationTransformerKva = currentStation.portCount * 60 + 100
+  const stationCurrentLoadKw = Math.round(currentStation.dailyUtilization * stationTransformerKva * 0.85)
+  const stationOilTemp = Math.round(48 + (stationCurrentLoadKw / stationTransformerKva) * 26)
+  const stationTHD = Math.round((3.2 + (stationCurrentLoadKw / stationTransformerKva) * 4.8) * 10) / 10
+  const stationVoltageSag = Math.round(415 - (stationCurrentLoadKw / stationTransformerKva) * 12)
+  const stationPowerFactor = Math.round((0.99 - (stationCurrentLoadKw / stationTransformerKva) * 0.05) * 100) / 100
+
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 bg-white text-slate-900 pb-16">
       
@@ -88,9 +101,13 @@ export default function GridAnalytics() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <motion.div variants={item}>
           <div className="flex items-center gap-2 mb-2">
-            {isManager && (
+            {isManager ? (
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-bold flex items-center gap-1">
                 <Building2 size={13} /> Scoped strictly to your {managedStations.length} owned charging stations
+              </span>
+            ) : (
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                MPPKVVCL SCADA Substation Telemetry
               </span>
             )}
           </div>
@@ -98,57 +115,106 @@ export default function GridAnalytics() {
             {isManager ? 'Owned Station Feeder Health & Telemetry' : 'Grid Feeder Health & Impact Analytics'}
           </h1>
           <p className="text-slate-600 text-sm mt-1 max-w-2xl">
-            {isManager 
-              ? `Real-time voltage headroom, harmonics, and transformer load limits for ${managedStations.map(s => s.name).join(', ')}.`
-              : 'MPPKVVCL SCADA telemetry, substation headroom, and GNN grid stability models across Indore zones.'}
+            Audit transformer thermal load, bus voltage sag, harmonic distortion, and real-time SCADA telemetry for every charging hub.
           </p>
         </motion.div>
+
+        {/* View Mode Toggle */}
+        <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 self-start sm:self-auto">
+          <button
+            onClick={() => setViewMode('station')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+              viewMode === 'station' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <BatteryCharging size={14} /> Station Drilldown
+          </button>
+          <button
+            onClick={() => setViewMode('feeder')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+              viewMode === 'feeder' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Activity size={14} /> Feeder Line Aggregate
+          </button>
+        </div>
       </div>
 
-      {/* Top Metrics Cards */}
+      {/* Station Selector Bar */}
+      <motion.div variants={item} className="p-5 rounded-3xl bg-slate-50 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="p-3 bg-emerald-600 text-white rounded-2xl shadow-sm">
+            <BatteryCharging size={20} />
+          </div>
+          <div>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Station Audit Target</span>
+            <h3 className="font-extrabold text-slate-900 text-base">{currentStation.name}</h3>
+            <span className="text-xs text-slate-500">{currentStation.operator} • {currentStationPincode.area} ({currentStationPincode.pincode})</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <label className="text-xs font-bold text-slate-700 whitespace-nowrap">Select Station:</label>
+          <select
+            value={selectedStationId}
+            onChange={(e) => {
+              setSelectedStationId(e.target.value)
+              const st = targetStations.find(s => s.id === e.target.value)
+              if (st) setSelectedZone(st.pincodeId)
+            }}
+            className="px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-emerald-500 shadow-sm max-w-xs truncate"
+          >
+            {targetStations.map(s => (
+              <option key={s.id} value={s.id}>{s.name} ({s.operator})</option>
+            ))}
+          </select>
+        </div>
+      </motion.div>
+
+      {/* Station Unique Telemetry Dashboard */}
       <motion.div variants={container} className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <motion.div variants={item} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="p-3 rounded-xl bg-blue-50 text-blue-600 border border-blue-200"><Activity size={20} /></div>
             <div>
-              <div className="text-xs text-slate-500 font-bold">
-                {isManager ? 'Monitored Feeders' : 'Total Grid Capacity'}
-              </div>
-              <div className="text-xl font-extrabold text-slate-900 font-space mt-0.5">{isManager ? `${displayPincodes.length} Feeders` : `${totalCap.toFixed(1)} MW`}</div>
+              <div className="text-xs text-slate-500 font-bold">Live Transformer Load</div>
+              <div className="text-xl font-extrabold text-slate-900 font-space mt-0.5">{stationCurrentLoadKw} kW / {stationTransformerKva} kVA</div>
             </div>
           </div>
+          <div className="mt-2 text-[10px] text-slate-500 font-medium">Load Utilization: {Math.round((stationCurrentLoadKw/stationTransformerKva)*100)}%</div>
         </motion.div>
 
         <motion.div variants={item} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200"><Gauge size={20} /></div>
+            <div className="p-3 rounded-xl bg-amber-50 text-amber-600 border border-amber-200"><Gauge size={20} /></div>
             <div>
-              <div className="text-xs text-slate-500 font-bold">Avg Feeder Stress</div>
-              <div className="text-xl font-extrabold text-slate-900 font-space mt-0.5">{avgUtil}%</div>
+              <div className="text-xs text-slate-500 font-bold">Transformer Temp</div>
+              <div className="text-xl font-extrabold text-amber-600 font-space mt-0.5">{stationOilTemp}°C</div>
             </div>
           </div>
+          <div className="mt-2 text-[10px] text-slate-500 font-medium">Thermal Threshold: 85°C Max</div>
         </motion.div>
 
         <motion.div variants={item} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-red-50 text-red-600 border border-red-200"><AlertTriangle size={20} /></div>
+            <div className="p-3 rounded-xl bg-purple-50 text-purple-600 border border-purple-200"><Sparkles size={20} /></div>
             <div>
-              <div className="text-xs text-slate-500 font-bold">Critical Nodes (&gt;80%)</div>
-              <div className="text-xl font-extrabold text-red-600 font-space mt-0.5">{stressCounts.Critical} Feeders</div>
+              <div className="text-xs text-slate-500 font-bold">Harmonic THD %</div>
+              <div className="text-xl font-extrabold text-purple-700 font-space mt-0.5">{stationTHD}%</div>
             </div>
           </div>
+          <div className="mt-2 text-[10px] text-slate-500 font-medium">IEEE 519 Standard Limit: &lt;5.0%</div>
         </motion.div>
 
         <motion.div variants={item} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-purple-50 text-purple-600 border border-purple-200"><BatteryCharging size={20} /></div>
+            <div className="p-3 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200"><BatteryCharging size={20} /></div>
             <div>
-              <div className="text-xs text-slate-500 font-bold">
-                {isManager ? 'Owned Active Chargers' : 'Connected Chargers'}
-              </div>
-              <div className="text-xl font-extrabold text-purple-700 font-space mt-0.5">{targetStations.length} Hubs</div>
+              <div className="text-xs text-slate-500 font-bold">Bus Voltage / PF</div>
+              <div className="text-xl font-extrabold text-emerald-700 font-space mt-0.5">{stationVoltageSag}V / {stationPowerFactor}</div>
             </div>
           </div>
+          <div className="mt-2 text-[10px] text-slate-500 font-medium">Nominal: 415V 3-Phase AC</div>
         </motion.div>
       </motion.div>
 
@@ -309,10 +375,10 @@ export default function GridAnalytics() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
             <h2 className="font-bold text-slate-900 text-base flex items-center gap-2">
-              <Sparkles className="text-emerald-600" size={18} /> Live Feeder Stress Simulator & GNN Predictor
+              <Sparkles className="text-emerald-600" size={18} /> Live Feeder Stress Simulator & GNN Predictor ({currentStation.name})
             </h2>
             <p className="text-slate-600 text-xs mt-1">
-              Select an owned station zone and simulate adding new EV load (kW).
+              Simulate dynamic EV load injections on {currentStationPincode.area} (Transformer capacity: {selectedCapacityKw} kW).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
@@ -376,7 +442,7 @@ export default function GridAnalytics() {
               <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">GNN STABILITY RATING</span>
               <div className="text-3xl font-extrabold text-slate-900 font-space mt-1">{gnnStabilityScore} / 100</div>
               <p className="text-xs text-slate-500 mt-1">
-                Structural resilience index under simulated {addedEVLoad} kW injection.
+                Structural resilience index under simulated {addedEVLoad} kW injection for {currentStation.name}.
               </p>
             </div>
 
