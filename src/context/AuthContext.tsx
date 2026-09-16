@@ -190,8 +190,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (e) {
       console.warn('Failed to load user session:', e)
     }
-    // Default session: User (EV Driver)
-    return PREDEFINED_USERS.user_driver.user
+    // Default session: null (Guest/Visitor on main website until role is chosen)
+    return null
   })
 
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
@@ -342,8 +342,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = () => {
     logAuditEvent('USER_LOGOUT', `User ${user?.name || 'anonymous'} logged out.`, 'SUCCESS')
-    // Reset to default driver user
-    setUser(PREDEFINED_USERS.user_driver.user)
+    localStorage.removeItem('chargesense_auth_user')
+    setUser(null)
   }
 
   const setUserLocation = (loc: UserLocation) => {

@@ -375,8 +375,15 @@ export default function EVComparator() {
                       </button>
                     </div>
 
-                    <div className="h-36 rounded-2xl overflow-hidden relative">
-                      <img src={ev.image} alt={ev.model} className="w-full h-full object-cover" />
+                    <div className="h-36 rounded-2xl overflow-hidden relative bg-slate-50 border border-slate-100">
+                      <img 
+                        src={ev.image} 
+                        alt={ev.model} 
+                        className="w-full h-full object-cover" 
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1550355291-bbee04a92027?w=600&auto=format&fit=crop&q=80'
+                        }}
+                      />
                       <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-900/80 backdrop-blur text-white text-[10px] font-bold">
                         {ev.brand}
                       </div>
@@ -409,24 +416,24 @@ export default function EVComparator() {
         </div>
 
         {/* ── 2.5 REAL-WORLD INDIAN ROAD PHYSICS ENGINE (VS ARAI CLAIMS) ── */}
-        <div className="rounded-3xl bg-slate-900 text-white p-6 sm:p-8 shadow-xl border border-slate-800 space-y-6">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+        <div className="rounded-3xl bg-white border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-6">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold uppercase tracking-wider mb-2">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold uppercase tracking-wider mb-2">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
                 ChargeSense AI Physics Engine
               </div>
-              <h3 className="text-xl sm:text-2xl font-extrabold font-space">
+              <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 font-space">
                 Real-World Indian Driving vs. Laboratory ARAI Claims
               </h3>
-              <p className="text-slate-400 text-xs sm:text-sm mt-1 max-w-2xl">
+              <p className="text-slate-500 text-xs sm:text-sm mt-1 max-w-2xl">
                 Existing aggregators rely blindly on theoretical lab numbers. Adjust temperature, highway speed drag, and AC load to reveal the true range in Madhya Pradesh conditions.
               </p>
             </div>
 
             <Link
               to="/route-planner"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-md self-start lg:self-center"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-sm self-start lg:self-center"
             >
               <Navigation className="w-4 h-4" />
               <span>Simulate in Planner &gt;</span>
@@ -436,12 +443,12 @@ export default function EVComparator() {
           {/* Environmental Controls Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
             {/* 1. Ambient Temperature */}
-            <div className="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 space-y-2.5">
-              <div className="flex items-center justify-between text-slate-300 font-bold">
-                <span className="flex items-center gap-1.5"><SunDim className="w-4 h-4 text-amber-400" /> Ambient Heat</span>
-                <span className="text-amber-300 font-mono">{ambientTemp}°C</span>
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5 shadow-xs">
+              <div className="flex items-center justify-between text-slate-700 font-bold">
+                <span className="flex items-center gap-1.5"><SunDim className="w-4 h-4 text-amber-500" /> Ambient Heat</span>
+                <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 font-mono font-bold text-[11px]">{ambientTemp}°C</span>
               </div>
-              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-900 rounded-xl">
+              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-200/60 rounded-xl">
                 {[
                   { label: '25°C Ideal', val: 25 },
                   { label: '35°C Mild', val: 35 },
@@ -450,7 +457,7 @@ export default function EVComparator() {
                   <button
                     key={item.val}
                     onClick={() => setAmbientTemp(item.val as any)}
-                    className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${ambientTemp === item.val ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`}
+                    className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${ambientTemp === item.val ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'}`}
                   >
                     {item.label}
                   </button>
@@ -459,12 +466,12 @@ export default function EVComparator() {
             </div>
 
             {/* 2. Speed & Drag */}
-            <div className="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 space-y-2.5">
-              <div className="flex items-center justify-between text-slate-300 font-bold">
-                <span className="flex items-center gap-1.5"><Wind className="w-4 h-4 text-cyan-400" /> Cruising Speed</span>
-                <span className="text-cyan-300 font-mono">{speedStyle === 'city' ? '40 km/h' : speedStyle === 'highway' ? '90 km/h' : '110 km/h'}</span>
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5 shadow-xs">
+              <div className="flex items-center justify-between text-slate-700 font-bold">
+                <span className="flex items-center gap-1.5"><Wind className="w-4 h-4 text-cyan-600" /> Cruising Speed</span>
+                <span className="text-cyan-800 bg-cyan-50 px-2 py-0.5 rounded-md border border-cyan-200 font-mono font-bold text-[11px]">{speedStyle === 'city' ? '40 km/h' : speedStyle === 'highway' ? '90 km/h' : '110 km/h'}</span>
               </div>
-              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-900 rounded-xl">
+              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-200/60 rounded-xl">
                 {[
                   { label: 'City (40)', val: 'city' },
                   { label: 'Highway (90)', val: 'highway' },
@@ -473,7 +480,7 @@ export default function EVComparator() {
                   <button
                     key={item.val}
                     onClick={() => setSpeedStyle(item.val as any)}
-                    className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${speedStyle === item.val ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`}
+                    className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${speedStyle === item.val ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'}`}
                   >
                     {item.label}
                   </button>
@@ -482,12 +489,12 @@ export default function EVComparator() {
             </div>
 
             {/* 3. Cabin AC Load */}
-            <div className="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 space-y-2.5">
-              <div className="flex items-center justify-between text-slate-300 font-bold">
-                <span className="flex items-center gap-1.5"><Snowflake className="w-4 h-4 text-blue-400" /> Climate / AC</span>
-                <span className="text-blue-300 font-mono">{acMode === 'off' ? 'Off' : acMode === 'eco' ? 'Eco 24°C' : 'Chill 18°C'}</span>
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5 shadow-xs">
+              <div className="flex items-center justify-between text-slate-700 font-bold">
+                <span className="flex items-center gap-1.5"><Snowflake className="w-4 h-4 text-blue-500" /> Climate / AC</span>
+                <span className="text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200 font-mono font-bold text-[11px]">{acMode === 'off' ? 'Off' : acMode === 'eco' ? 'Eco 24°C' : 'Chill 18°C'}</span>
               </div>
-              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-900 rounded-xl">
+              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-200/60 rounded-xl">
                 {[
                   { label: 'AC Off', val: 'off' },
                   { label: 'Eco 24°C', val: 'eco' },
@@ -496,7 +503,7 @@ export default function EVComparator() {
                   <button
                     key={item.val}
                     onClick={() => setAcMode(item.val as any)}
-                    className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${acMode === item.val ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`}
+                    className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${acMode === item.val ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'}`}
                   >
                     {item.label}
                   </button>
@@ -505,12 +512,12 @@ export default function EVComparator() {
             </div>
 
             {/* 4. Terrain & Elevation */}
-            <div className="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 space-y-2.5">
-              <div className="flex items-center justify-between text-slate-300 font-bold">
-                <span className="flex items-center gap-1.5"><Mountain className="w-4 h-4 text-purple-400" /> Terrain Grade</span>
-                <span className="text-purple-300 font-mono">{terrain === 'plains' ? 'Plains' : terrain === 'rolling' ? 'SH-18 Rolling' : 'Simrol Ghats'}</span>
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5 shadow-xs">
+              <div className="flex items-center justify-between text-slate-700 font-bold">
+                <span className="flex items-center gap-1.5"><Mountain className="w-4 h-4 text-purple-600" /> Terrain Grade</span>
+                <span className="text-purple-800 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200 font-mono font-bold text-[11px]">{terrain === 'plains' ? 'Plains' : terrain === 'rolling' ? 'SH-18 Rolling' : 'Simrol Ghats'}</span>
               </div>
-              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-900 rounded-xl">
+              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-200/60 rounded-xl">
                 {[
                   { label: 'Plains', val: 'plains' },
                   { label: 'Rolling', val: 'rolling' },
@@ -519,7 +526,7 @@ export default function EVComparator() {
                   <button
                     key={item.val}
                     onClick={() => setTerrain(item.val as any)}
-                    className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${terrain === item.val ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`}
+                    className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${terrain === item.val ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'}`}
                   >
                     {item.label}
                   </button>
@@ -534,40 +541,40 @@ export default function EVComparator() {
               const ev = slots[idx]
               if (!ev) {
                 return (
-                  <div key={idx} className="p-4 rounded-2xl border border-slate-800 bg-slate-950/50 text-center text-slate-600 text-xs flex items-center justify-center">
+                  <div key={idx} className="p-5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 text-center text-slate-400 text-xs flex items-center justify-center min-h-[140px] font-medium">
                     Select vehicle in Slot #{idx + 1} to simulate
                   </div>
                 )
               }
               const stats = calculateRealWorld(ev)
               return (
-                <div key={idx} className="p-5 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-3">
+                <div key={idx} className="p-5 rounded-2xl bg-gradient-to-b from-white to-slate-50/80 border border-slate-200 shadow-sm space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-300 truncate max-w-[150px]">{ev.model}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 text-[10px] font-bold">
+                    <span className="text-xs font-bold text-slate-900 truncate max-w-[150px]">{ev.model}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">
                       -{stats.penaltyPercent}% Range Penalty
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-700/60">
+                  <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
                     <div>
-                      <div className="text-[10px] text-slate-400">ARAI Lab Range</div>
+                      <div className="text-[10px] text-slate-400 font-semibold uppercase">ARAI Lab Range</div>
                       <div className="text-base font-bold text-slate-400 line-through font-mono">{ev.range} km</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-emerald-400 font-bold">Real MP Range</div>
-                      <div className="text-xl font-extrabold text-emerald-400 font-mono">{stats.realRange} km</div>
+                      <div className="text-[10px] text-emerald-800 font-bold uppercase">Real MP Range</div>
+                      <div className="text-xl font-extrabold text-emerald-600 font-mono">{stats.realRange} km</div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-700/60 text-[11px]">
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px]">
                     <div>
-                      <span className="text-slate-400">True Efficiency:</span>
-                      <div className="font-bold text-white font-mono">{stats.realWhPerKm} Wh/km</div>
+                      <span className="text-slate-500 font-medium">True Efficiency:</span>
+                      <div className="font-bold text-slate-900 font-mono">{stats.realWhPerKm} Wh/km</div>
                     </div>
                     <div>
-                      <span className="text-slate-400">MP Running Cost:</span>
-                      <div className="font-bold text-emerald-300 font-mono">₹{stats.costPerKm} / km</div>
+                      <span className="text-slate-500 font-medium">MP Running Cost:</span>
+                      <div className="font-bold text-emerald-700 font-mono">₹{stats.costPerKm} / km</div>
                     </div>
                   </div>
                 </div>
@@ -874,7 +881,14 @@ export default function EVComparator() {
                   className="p-3 rounded-2xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/30 transition-all cursor-pointer flex items-center justify-between group"
                 >
                   <div className="flex items-center gap-3">
-                    <img src={ev.image} alt={ev.model} className="w-16 h-12 rounded-xl object-cover" />
+                    <img 
+                      src={ev.image} 
+                      alt={ev.model} 
+                      className="w-16 h-12 rounded-xl object-cover border border-slate-100 bg-slate-50 shrink-0" 
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1550355291-bbee04a92027?w=600&auto=format&fit=crop&q=80'
+                      }}
+                    />
                     <div>
                       <div className="text-xs font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
                         {ev.brand} {ev.model}

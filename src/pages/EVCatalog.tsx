@@ -453,7 +453,16 @@ export default function EVCatalog() {
           <div className="relative w-full max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-2xl p-6 sm:p-8 my-8 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-4">
-                <div className="text-4xl p-3 bg-slate-50 rounded-2xl border border-slate-200">{selectedEV.image}</div>
+                <div className="w-24 h-20 sm:w-28 sm:h-20 rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 shrink-0 shadow-xs">
+                  <img
+                    src={selectedEV.image}
+                    alt={`${selectedEV.brand} ${selectedEV.model}`}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1550355291-bbee04a92027?w=600&auto=format&fit=crop&q=80'
+                    }}
+                  />
+                </div>
                 <div>
                   <div className="text-xs text-slate-400 font-bold uppercase">{selectedEV.brand}</div>
                   <h2 className="text-xl sm:text-2xl font-bold text-slate-900 font-space">{selectedEV.model}</h2>

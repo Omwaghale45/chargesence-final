@@ -55,7 +55,7 @@ import { useAuth } from './context/AuthContext'
 
 // Ecogears-Exact Two-Tier Public Navigation
 function PublicLayout({ children }: { children: React.ReactNode }) {
-  const { openLoginModal, quickLogin } = useAuth()
+  const { user, logout, openLoginModal, quickLogin } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -118,15 +118,44 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          {/* Right Action Button - Leads to Directed Role Portals */}
+          {/* Right Action Buttons */}
           <div className="flex items-center gap-2 shrink-0">
-            <Link
-              to="/#portals"
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-sm"
-            >
-              <span>Role Portals</span>
-              <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
-            </Link>
+            {user ? (
+              <div className="flex items-center gap-2">
+                <Link
+                  to={user.role === 'station_manager' ? '/dashboard' : '/user/nearest'}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-xs border ${
+                    user.role === 'station_manager'
+                      ? 'bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200'
+                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                  }`}
+                >
+                  <span>{user.role === 'station_manager' ? '⚡ Manager Hub' : '🚗 Driver Portal'}</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+                <button
+                  onClick={() => {
+                    logout()
+                    navigate('/')
+                  }}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition-all"
+                  title="Log out and return to public website"
+                >
+                  <LogOut size={13} />
+                  <span>Logout</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => openLoginModal()}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-sm"
+                >
+                  <User size={13} className="text-emerald-400" />
+                  <span>Select Role (Driver / Manager)</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -259,6 +288,11 @@ export default function App() {
         </Routes>
       </PublicLayout>
     )
+  }
+
+  // Guard: If unauthenticated, redirect to landing page to select a role
+  if (!user) {
+    return <Navigate to="/" replace />
   }
 
   // Define Sections dynamically strictly based on active user role
