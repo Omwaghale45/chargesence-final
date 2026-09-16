@@ -430,7 +430,7 @@ export default function LandingPage() {
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 uppercase tracking-wider mb-2">
                 <Newspaper className="w-3.5 h-3.5" />
-                Curated Newsroom (Ecogears Inspired)
+                Curated Newsroom • EV Market Intelligence
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-space">
                 Latest EV News & Market Developments
@@ -833,7 +833,7 @@ export default function LandingPage() {
 
           <div className="pt-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
             <div>
-              © 2026 ChargeSense AI & MPPKVVCL. Inspired by Ecogears.in for the Indian EV ecosystem.
+              © 2026 ChargeSense AI & MPPKVVCL. India's Intelligent EV Charging & Grid Orchestration Platform.
             </div>
             <div className="flex items-center gap-4">
               <span>Indore Smart Grid Node</span>

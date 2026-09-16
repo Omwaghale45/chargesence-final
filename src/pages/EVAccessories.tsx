@@ -113,7 +113,7 @@ export function EVAccessories() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold uppercase tracking-wider mb-3">
               <ShoppingBag className="w-3.5 h-3.5 text-emerald-600" />
-              Ecogears Inspired • Curated EV Accessories
+              ChargeSense Curated • EV Accessories & Gear
             </div>
             <h1 className="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight font-space">
               EV Gear & Charging Accessories

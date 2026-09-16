@@ -41,7 +41,7 @@ export interface ReceiptData {
   gridPeakReliefKw?: number
 }
 
-// Convert Indian Rupee numbers to formal English words for professional government billing
+// Convert Indian Rupee numbers to formal English words
 function numberToWordsINR(amount: number): string {
   const rounded = Math.round(amount)
   if (rounded <= 0) return 'Zero Rupees Only'
@@ -55,17 +55,9 @@ function numberToWordsINR(amount: number): string {
 
   function convertGroup(n: number): string {
     let s = ''
-    if (n >= 100) {
-      s += ones[Math.floor(n / 100)] + ' Hundred '
-      n %= 100
-    }
-    if (n >= 20) {
-      s += tens[Math.floor(n / 10)] + ' '
-      n %= 10
-    }
-    if (n > 0) {
-      s += ones[n] + ' '
-    }
+    if (n >= 100) { s += ones[Math.floor(n / 100)] + ' Hundred '; n %= 100 }
+    if (n >= 20) { s += tens[Math.floor(n / 10)] + ' '; n %= 10 }
+    if (n > 0) { s += ones[n] + ' ' }
     return s.trim()
   }
 
@@ -85,508 +77,655 @@ function numberToWordsINR(amount: number): string {
   return (res.trim() + ' Rupees Only').replace(/\s+/g, ' ')
 }
 
+// ─── LAYOUT CONSTANTS ──────────────────────────────────────────────────────────
+const PAGE_W = 210
+const PAGE_H = 297
+const MARGIN = 10
+const CONTENT_W = PAGE_W - MARGIN * 2
+const COL_MID = MARGIN + CONTENT_W / 2
+
+// ─── COLOUR PALETTE ────────────────────────────────────────────────────────────
+const C_EMERALD_DEEP: [number, number, number] = [4, 72, 56]      // Dark emerald heading
+const C_EMERALD_MID: [number, number, number]  = [6, 95, 70]       // Emerald accent
+const C_EMERALD_LIGHT: [number, number, number]= [209, 250, 229]   // Emerald tint fill
+const C_SAFFRON: [number, number, number]      = [234, 88, 12]     // Indian flag saffron
+const C_WHITE: [number, number, number]        = [255, 255, 255]
+const C_SLATE_50: [number, number, number]     = [248, 250, 252]
+const C_SLATE_100: [number, number, number]    = [241, 245, 249]
+const C_SLATE_200: [number, number, number]    = [226, 232, 240]
+const C_SLATE_400: [number, number, number]    = [148, 163, 184]
+const C_SLATE_600: [number, number, number]    = [71, 85, 105]
+const C_SLATE_900: [number, number, number]    = [15, 23, 42]
+const C_RED_LIGHT: [number, number, number]    = [254, 226, 226]
+const C_RED_MID: [number, number, number]      = [185, 28, 28]
+
+function setFill(doc: jsPDF, c: [number,number,number]) { doc.setFillColor(c[0], c[1], c[2]) }
+function setDraw(doc: jsPDF, c: [number,number,number]) { doc.setDrawColor(c[0], c[1], c[2]) }
+function setTxt(doc: jsPDF, c: [number,number,number])  { doc.setTextColor(c[0], c[1], c[2]) }
+
+function hline(doc: jsPDF, y: number, x1 = MARGIN, x2 = PAGE_W - MARGIN, lw = 0.25) {
+  doc.setLineWidth(lw)
+  setDraw(doc, C_SLATE_200)
+  doc.line(x1, y, x2, y)
+}
+
+function sectionHeader(doc: jsPDF, y: number, title: string): number {
+  setFill(doc, C_EMERALD_DEEP)
+  doc.rect(MARGIN, y, CONTENT_W, 6, 'F')
+  setTxt(doc, C_WHITE)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7.2)
+  doc.text(title, MARGIN + 3, y + 4.1)
+  return y + 6
+}
+
+function labelValue(
+  doc: jsPDF,
+  x: number,
+  y: number,
+  label: string,
+  value: string,
+  valueColor: [number,number,number] = C_SLATE_900,
+  valueBold = true,
+  maxWidth?: number,
+) {
+  setTxt(doc, C_SLATE_400)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(6.5)
+  doc.text(label, x, y)
+
+  setTxt(doc, valueColor)
+  doc.setFont('helvetica', valueBold ? 'bold' : 'normal')
+  doc.setFontSize(7)
+  if (maxWidth) {
+    doc.text(value, x, y + 4, { maxWidth })
+  } else {
+    doc.text(value, x, y + 4)
+  }
+}
+
+// ─── MAIN GENERATOR ────────────────────────────────────────────────────────────
 export async function generateBookingReceiptPdf(data: ReceiptData): Promise<jsPDF> {
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-  })
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
 
-  const invType: InvoiceType = data.invoiceType || 
-    (data.bookingId.startsWith('TXN') ? 'ECOPASS_TAP' : data.bookingId.startsWith('BK') ? 'PASS_RESERVATION' : 'SLOT_BOOKING')
+  const invType: InvoiceType = data.invoiceType ||
+    (data.bookingId.startsWith('TXN') ? 'ECOPASS_TAP' :
+      data.bookingId.startsWith('BK') ? 'PASS_RESERVATION' : 'SLOT_BOOKING')
 
-  const invoiceNo = data.invoiceNo || `MPPKVVCL/EV-BILL/2026/${data.bookingId}`
-  const userPhone = data.userPhone || '+91 98260 41189'
-  const vehicleRegNo = data.vehicleRegNo || 'MP 09 CZ 4482'
-  const bay = data.bayNumber || (invType === 'ECOPASS_TAP' ? 'Stall #02 (Direct Contactless Gun)' : 'Bay #03 (150kW Ultra-Fast)')
-  const paymentMode = data.paymentMode || (invType === 'ECOPASS_TAP' ? 'ChargeSense EcoPass RFID Contactless Tap' : 'UPI / NetBanking Instant Escrow')
-  const transactionRef = data.transactionRef || `UTR-${data.bookingId}-MPPKVVCL`
-  const carbonOffset = data.carbonSavedKg || Math.round(data.energyKwh * 0.82 * 10) / 10
-  const peakRelief = data.gridPeakReliefKw || data.chargerSpeedKw || 45
+  const invoiceNo   = data.invoiceNo  || `MPPKVVCL/EV/${new Date().getFullYear()}/${data.bookingId}`
+  const userPhone   = data.userPhone  || '+91 98260 41189'
+  const vehicleReg  = data.vehicleRegNo || 'MP 09 CZ 4482'
+  const bayNo       = data.bayNumber  || (invType === 'ECOPASS_TAP' ? 'Stall #02 (RFID Contactless)' : 'Bay #03 (150 kW Ultra-Fast)')
+  const payMode     = data.paymentMode || (invType === 'ECOPASS_TAP' ? 'EcoPass RFID Contactless Tap' : 'UPI / NetBanking Escrow')
+  const txnRef      = data.transactionRef || `UTR-${data.bookingId}-MPPKVVCL`
+  const carbonKg    = data.carbonSavedKg  ?? Math.round(data.energyKwh * 0.82 * 10) / 10
+  const peakKw      = data.gridPeakReliefKw ?? data.chargerSpeedKw
 
-  // Calculate simulated cumulative meter readings (official Discom bill standard)
-  const seedNum = parseInt(data.bookingId.replace(/\D/g, '').slice(-4) || '3820', 10)
-  const initialMeterKwh = 14200.0 + seedNum
-  const finalMeterKwh = initialMeterKwh + data.energyKwh
+  const seed          = parseInt(data.bookingId.replace(/\D/g, '').slice(-4) || '3820', 10)
+  const meterInitial  = 14200.0 + seed
+  const meterFinal    = meterInitial + data.energyKwh
+  const cgst          = data.gstInr / 2
+  const sgst          = data.gstInr / 2
+  const todWindow     = data.discountPct > 0 ? `Solar Off-Peak (−${data.discountPct}% Rebate)` : 'Standard Grid Window'
 
-  // 1. Generate High-Res Scannable QR Code Payload
+  const billTitleText = invType === 'ECOPASS_TAP'
+    ? 'ELECTRICITY BILL & GST TAX INVOICE — ECOPASS RFID DIRECT TAP'
+    : invType === 'SLOT_BOOKING'
+      ? 'ELECTRICITY BILL & GST TAX INVOICE — ADVANCE SMART CHARGING SLOT'
+      : 'ELECTRICITY BILL & GST TAX INVOICE — CHARGESENSE PASS RESERVATION'
+
+  // ── QR CODE ──────────────────────────────────────────────────────────────────
   const qrPayload = JSON.stringify({
-    authority: 'MPPKVVCL-GOVT-OF-MADHYA-PRADESH',
-    service: 'ChargeSense-AI-SmartGrid-Billing',
-    billType: invType === 'ECOPASS_TAP' ? 'OFFICIAL_ELECTRICITY_BILL_RFID_TAP' : 'TAX_INVOICE_AND_CHARGING_PASS',
+    authority: 'MPPKVVCL-GOVT-MADHYA-PRADESH',
     billNo: invoiceNo,
-    consumer: {
-      id: data.userId,
-      name: data.userName,
-      phone: userPhone,
-      vehicle: vehicleRegNo,
-    },
-    meter: {
-      initialReading: initialMeterKwh.toFixed(1),
-      finalReading: finalMeterKwh.toFixed(1),
-      netEnergyKwh: data.energyKwh.toFixed(1),
-      bay,
-      station: data.stationName,
-    },
-    charges: {
-      energyCharge: `INR ${data.totalAmountInr.toFixed(2)}`,
-      cgst9: `INR ${(data.gstInr / 2).toFixed(2)}`,
-      sgst9: `INR ${(data.gstInr / 2).toFixed(2)}`,
-      totalPayable: `INR ${data.grandTotalInr.toFixed(2)}`,
-      status: 'PAID',
-    },
-    digitalSign: `SHA256:MPPKVVCL-VALIDATED-${data.bookingId}`,
+    consumer: { id: data.userId, name: data.userName, vehicle: vehicleReg },
+    meter: { prev: meterInitial.toFixed(1), curr: meterFinal.toFixed(1), net: `${data.energyKwh.toFixed(1)} kWh` },
+    charges: { taxable: `₹${data.totalAmountInr.toFixed(2)}`, gst18: `₹${data.gstInr.toFixed(2)}`, total: `₹${data.grandTotalInr.toFixed(2)}`, status: 'PAID' },
+    sha256: `MPPKVVCL-VALIDATED-${data.bookingId}`,
   })
 
   const qrDataUrl = await QRCode.toDataURL(qrPayload, {
-    errorCorrectionLevel: 'H',
-    margin: 1,
-    width: 280,
-    color: {
-      dark: '#064e3b',
-      light: '#ffffff',
-    },
+    errorCorrectionLevel: 'H', margin: 1, width: 300,
+    color: { dark: '#064e3b', light: '#ffffff' },
   })
 
-  const pageWidth = doc.internal.pageSize.getWidth()
-  const leftX = 12
-  const rightX = pageWidth - 12
-  const contentWidth = rightX - leftX
+  // ════════════════════════════════════════════════════════════════════════════
+  //  BLOCK 1 — TRICOLOUR STRIPE + HEADER
+  // ════════════════════════════════════════════════════════════════════════════
+  setFill(doc, C_SAFFRON)
+  doc.rect(0, 0, PAGE_W, 2.5, 'F')
+  setFill(doc, C_WHITE)
+  doc.rect(0, 2.5, PAGE_W, 1.5, 'F')
+  setFill(doc, C_EMERALD_MID)
+  doc.rect(0, 4, PAGE_W, 2.5, 'F')
 
-  // ── 1. OFFICIAL GOVT / DISCOM HEADER BANNER ──
-  // Top government tricolor accent
-  doc.setFillColor(249, 115, 22) // Saffron #F97316
-  doc.rect(0, 0, pageWidth, 2.5, 'F')
-  doc.setFillColor(255, 255, 255) // White
-  doc.rect(0, 2.5, pageWidth, 2.0, 'F')
-  doc.setFillColor(5, 150, 105) // Green #059669
-  doc.rect(0, 4.5, pageWidth, 2.5, 'F')
+  // Outer border for the whole page
+  setDraw(doc, C_SLATE_200)
+  doc.setLineWidth(0.4)
+  doc.rect(MARGIN, 9, CONTENT_W, PAGE_H - 14, 'S')
 
-  // Top header text
-  let y = 14
-  doc.setTextColor(15, 23, 42)
+  let y = 12
+
+  // MPPKVVCL Logo area — company name block
+  setFill(doc, C_SLATE_50)
+  doc.rect(MARGIN, y, CONTENT_W, 22, 'F')
+  setDraw(doc, C_SLATE_200)
+  doc.setLineWidth(0.3)
+  doc.rect(MARGIN, y, CONTENT_W, 22, 'S')
+
+  // Emerald left accent stripe
+  setFill(doc, C_EMERALD_MID)
+  doc.rect(MARGIN, y, 3, 22, 'F')
+
+  setTxt(doc, C_SLATE_400)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(6.5)
+  doc.text('GOVERNMENT OF MADHYA PRADESH  •  ENERGY DEPARTMENT', COL_MID, y + 4.5, { align: 'center' })
+
+  setTxt(doc, C_EMERALD_DEEP)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+  doc.text('M.P. PASCHIM KSHETRA VIDYUT VITARAN COMPANY LTD.', COL_MID, y + 10, { align: 'center' })
+
+  setTxt(doc, C_SLATE_600)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(6.8)
+  doc.text('(A Government of Madhya Pradesh Undertaking)  •  Indore City Circle (West)', COL_MID, y + 15, { align: 'center' })
+
+  doc.setFontSize(6.2)
+  setTxt(doc, C_SLATE_400)
+  doc.text(
+    'Regd. Office: GPH Campus, Pologround, Indore – 452003 (M.P.)   CIN: U40109MP2002SGC015121   GSTIN: 23AAACM1234F1Z5   Toll-Free: 1912',
+    COL_MID, y + 19.5, { align: 'center' }
+  )
+
+  y += 25
+
+  // ── BILL TITLE RIBBON ────────────────────────────────────────────────────────
+  setFill(doc, C_EMERALD_DEEP)
+  doc.rect(MARGIN, y, CONTENT_W, 8, 'F')
+  setTxt(doc, C_WHITE)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(8)
-  doc.text('GOVERNMENT OF MADHYA PRADESH • ENERGY DEPARTMENT', pageWidth / 2, y, { align: 'center' })
+  doc.text(billTitleText, COL_MID, y + 5.2, { align: 'center' })
 
-  y += 4.5
-  doc.setTextColor(6, 78, 59)
-  doc.setFontSize(13)
-  doc.text('M.P. PASCHIM KSHETRA VIDYUT VITARAN COMPANY LIMITED', pageWidth / 2, y, { align: 'center' })
+  y += 10
 
-  y += 3.8
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(7.5)
-  doc.setTextColor(71, 85, 105)
-  doc.text('(A Government of Madhya Pradesh Undertaking) • Indore City Circle (West)', pageWidth / 2, y, { align: 'center' })
+  // ════════════════════════════════════════════════════════════════════════════
+  //  BLOCK 2 — INVOICE METADATA BAR (SINGLE ROW OF 4 FIELDS)
+  // ════════════════════════════════════════════════════════════════════════════
+  setFill(doc, C_EMERALD_LIGHT)
+  setDraw(doc, C_SLATE_200)
+  doc.setLineWidth(0.3)
+  doc.rect(MARGIN, y, CONTENT_W, 12, 'FD')
 
-  y += 3.5
-  doc.setFontSize(6.8)
-  doc.text('Regd. Office: GPH Campus, Pologround, Indore - 452003 (M.P.) | CIN: U40109MP2002SGC015121', pageWidth / 2, y, { align: 'center' })
+  const colW4 = CONTENT_W / 4
+  const metaFields = [
+    { label: 'Invoice / Bill No.', val: invoiceNo },
+    { label: 'Date of Issue', val: data.date },
+    { label: 'Invoice Type', val: invType === 'ECOPASS_TAP' ? 'EcoPass RFID Tap' : invType === 'SLOT_BOOKING' ? 'Slot Booking' : 'Pass Reservation' },
+    { label: 'Tariff Category', val: 'LV-5.1 (Public EV Charging)' },
+  ]
+  metaFields.forEach((f, i) => {
+    const mx = MARGIN + i * colW4 + 3
+    if (i > 0) {
+      setDraw(doc, C_SLATE_200)
+      doc.setLineWidth(0.2)
+      doc.line(MARGIN + i * colW4, y + 1.5, MARGIN + i * colW4, y + 10.5)
+    }
+    setTxt(doc, C_SLATE_400)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(6.2)
+    doc.text(f.label, mx, y + 4)
+    setTxt(doc, C_EMERALD_DEEP)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(7)
+    doc.text(f.val, mx, y + 9.5, { maxWidth: colW4 - 5 })
+  })
 
-  y += 3.2
-  doc.text('GSTIN: 23AAACM1234F1Z5 | PAN: AAACM1234F | State: Madhya Pradesh (Code: 23) | Toll-Free: 1912', pageWidth / 2, y, { align: 'center' })
+  y += 14
 
-  // Document Title Ribbon
-  y += 4.2
-  doc.setFillColor(6, 78, 59) // Deep Discom Emerald
-  doc.rect(leftX, y, contentWidth, 7, 'F')
+  // ════════════════════════════════════════════════════════════════════════════
+  //  BLOCK 3 — CONSUMER & CONNECTION DETAILS (TWO COLUMNS)
+  // ════════════════════════════════════════════════════════════════════════════
+  const colHalf = (CONTENT_W - 3) / 2
 
-  doc.setTextColor(255, 255, 255)
+  // Left Column Header
+  y = sectionHeader(doc, y, '  CONSUMER / EV DRIVER PARTICULARS')
+
+  setFill(doc, C_WHITE)
+  setDraw(doc, C_SLATE_200)
+  doc.setLineWidth(0.3)
+  doc.rect(MARGIN, y, colHalf, 46, 'FD')
+
+  // Right Column Header
+  const col2X = MARGIN + colHalf + 3
+  doc.rect(col2X, y - 6, colHalf, 52, 'FD')
+  setFill(doc, C_EMERALD_DEEP)
+  doc.rect(col2X, y - 6, colHalf, 6, 'F')
+  setTxt(doc, C_WHITE)
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(8.5)
-  const billTitle = invType === 'ECOPASS_TAP'
-    ? 'TAX INVOICE & ELECTRICITY BILL — ECOPASS RFID DIRECT TAP'
-    : invType === 'SLOT_BOOKING'
-      ? 'TAX INVOICE & ELECTRICITY BILL — ADVANCE CHARGING SLOT ALLOCATION'
-      : 'TAX INVOICE & ELECTRICITY BILL — CHARGESENSE PASS RESERVATION'
-  doc.text(billTitle, pageWidth / 2, y + 4.8, { align: 'center' })
-
-  // ── 2. TWO-COLUMN BILL PARTICULARS & CONSUMER PROFILE ──
-  y += 9
-  const boxWidth = (contentWidth - 4) / 2
-  const boxHeight = 36
-
-  // Left Box: Consumer & Vehicle Particulars
-  doc.setFillColor(250, 250, 250)
-  doc.setDrawColor(203, 213, 225)
-  doc.roundedRect(leftX, y, boxWidth, boxHeight, 1.5, 1.5, 'FD')
-
-  doc.setFillColor(241, 245, 249)
-  doc.rect(leftX, y, boxWidth, 5.5, 'F')
-  doc.setTextColor(15, 23, 42)
   doc.setFontSize(7.2)
-  doc.setFont('helvetica', 'bold')
-  doc.text('CONSUMER / EV DRIVER PARTICULARS', leftX + 3, y + 4)
+  doc.text('  BILL & CONNECTION PROFILE', col2X + 3, y - 2)
 
-  let dy = y + 9.5
-  const printRow = (x: number, label: string, val: string, isBold = false) => {
+  const leftRows = [
+    { l: 'Consumer Name',      v: data.userName,                      bold: true,  color: C_EMERALD_DEEP },
+    { l: 'Consumer / SSO ID',  v: data.userId,                        bold: false, color: C_SLATE_900 },
+    { l: 'Registered Email',   v: data.userEmail,                     bold: false, color: C_SLATE_900 },
+    { l: 'Mobile Number',      v: userPhone,                          bold: false, color: C_SLATE_900 },
+    { l: 'Vehicle Model',      v: data.vehicleModel,                  bold: true,  color: C_SLATE_900 },
+    { l: 'Registration No.',   v: vehicleReg,                         bold: true,  color: C_EMERALD_DEEP },
+    { l: 'Battery Capacity',   v: `${data.batterySizeKwh} kWh Li-Ion`,bold: false, color: C_SLATE_900 },
+  ]
+  const rightRows = [
+    { l: 'Station Name',       v: data.stationName,                   bold: true,  color: C_SLATE_900 },
+    { l: 'Station Operator',   v: data.stationOperator,               bold: false, color: C_SLATE_900 },
+    { l: 'Station Area',       v: `${data.stationArea}, Indore`,      bold: false, color: C_SLATE_900 },
+    { l: 'Dispenser / Bay',    v: bayNo,                              bold: true,  color: C_SLATE_900 },
+    { l: 'Charger Speed',      v: `${data.chargerSpeedKw} kW`,        bold: false, color: C_SLATE_900 },
+    { l: 'Connector Port',     v: data.portType,                      bold: false, color: C_SLATE_900 },
+    { l: 'Charging Window',    v: data.timeSlot,                      bold: true,  color: C_EMERALD_MID },
+  ]
+
+  let rowY = y + 5
+  leftRows.forEach((r, i) => {
+    if (i % 2 === 0) { setFill(doc, C_SLATE_50); doc.rect(MARGIN + 0.5, rowY - 1, colHalf - 1, 7.5, 'F') }
+    setTxt(doc, C_SLATE_400)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(6.2)
+    doc.text(r.l, MARGIN + 3, rowY + 2.5)
+    setTxt(doc, r.color as [number,number,number])
+    doc.setFont('helvetica', r.bold ? 'bold' : 'normal')
+    doc.setFontSize(7)
+    doc.text(r.v, MARGIN + 48, rowY + 2.5, { maxWidth: colHalf - 52 })
+    rowY += 6
+  })
+
+  rowY = y + 5
+  rightRows.forEach((r, i) => {
+    if (i % 2 === 0) { setFill(doc, C_SLATE_50); doc.rect(col2X + 0.5, rowY - 1, colHalf - 1, 7.5, 'F') }
+    setTxt(doc, C_SLATE_400)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(6.2)
+    doc.text(r.l, col2X + 3, rowY + 2.5)
+    setTxt(doc, r.color as [number,number,number])
+    doc.setFont('helvetica', r.bold ? 'bold' : 'normal')
+    doc.setFontSize(7)
+    doc.text(r.v, col2X + 48, rowY + 2.5, { maxWidth: colHalf - 52 })
+    rowY += 6
+  })
+
+  y += 48
+
+  // ════════════════════════════════════════════════════════════════════════════
+  //  BLOCK 4 — METER READING CARD
+  // ════════════════════════════════════════════════════════════════════════════
+  y = sectionHeader(doc, y, '  METER READING & ENERGY PARTICULARS')
+
+  setFill(doc, C_WHITE)
+  setDraw(doc, C_SLATE_200)
+  doc.setLineWidth(0.3)
+  doc.rect(MARGIN, y, CONTENT_W, 16, 'FD')
+
+  const meterCols = [
+    { label: 'Previous Reading (kWh)', val: meterInitial.toFixed(1),        color: C_SLATE_900 },
+    { label: 'Current Reading (kWh)',  val: meterFinal.toFixed(1),          color: C_SLATE_900 },
+    { label: 'Net Energy Billed (kWh)',val: `${data.energyKwh.toFixed(1)}`, color: C_EMERALD_MID },
+    { label: 'Power Factor (PF)',      val: '0.98 (Lag)',                   color: C_SLATE_900 },
+    { label: 'ToD Tariff Window',      val: todWindow,                      color: data.discountPct > 0 ? C_EMERALD_MID : C_SLATE_900 },
+  ]
+
+  const meterColW = CONTENT_W / 5
+  meterCols.forEach((m, i) => {
+    const mx = MARGIN + i * meterColW
+    if (i > 0) {
+      setDraw(doc, C_SLATE_200)
+      doc.setLineWidth(0.2)
+      doc.line(mx, y + 1, mx, y + 15)
+    }
+    setTxt(doc, C_SLATE_400)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(5.8)
+    doc.text(m.label, mx + 2.5, y + 5)
+    setTxt(doc, m.color as [number,number,number])
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(9)
+    doc.text(m.val, mx + 2.5, y + 13)
+  })
+
+  y += 18
+
+  // ════════════════════════════════════════════════════════════════════════════
+  //  BLOCK 5 — ITEMIZED CHARGES TABLE
+  // ════════════════════════════════════════════════════════════════════════════
+  y = sectionHeader(doc, y, '  ITEMIZED ENERGY CHARGES & SERVICES')
+
+  // Table header row
+  const tC1 = MARGIN + 3          // S.No
+  const tC2 = MARGIN + 12         // Description
+  const tC3 = MARGIN + 105        // SAC Code
+  const tC4 = MARGIN + 123        // Qty/Units
+  const tC5 = MARGIN + 143        // Rate
+  const tC6 = MARGIN + 162        // ToD
+  const tC7 = PAGE_W - MARGIN - 3 // Amount
+
+  setFill(doc, C_SLATE_100)
+  doc.rect(MARGIN, y, CONTENT_W, 6.5, 'F')
+  setDraw(doc, C_SLATE_200)
+  doc.setLineWidth(0.3)
+  doc.rect(MARGIN, y, CONTENT_W, 6.5, 'S')
+
+  setTxt(doc, C_SLATE_600)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(6.2)
+  doc.text('S.No', tC1, y + 4.3)
+  doc.text('Description of Energy Charges & Services', tC2, y + 4.3)
+  doc.text('SAC Code', tC3, y + 4.3)
+  doc.text('Units', tC4, y + 4.3)
+  doc.text('Rate (₹)', tC5, y + 4.3)
+  doc.text('ToD Adj.', tC6, y + 4.3)
+  doc.text('Amount (₹)', tC7, y + 4.3, { align: 'right' })
+
+  const tableRows = [
+    {
+      no: '1.',
+      desc: invType === 'ECOPASS_TAP'
+        ? 'Electric Vehicle Energy Consumption — EcoPass RFID Metered Dispenser'
+        : 'Electric Vehicle Energy Quota — Scheduled Smart Charging Session',
+      sac: '998714',
+      qty: `${data.energyKwh.toFixed(1)} kWh`,
+      rate: `₹${data.baseRatePerKwh.toFixed(2)}`,
+      tod: data.discountPct > 0 ? `−${data.discountPct}% Solar Rebate` : 'Standard',
+      amt: `₹${data.totalAmountInr.toFixed(2)}`,
+      todColor: data.discountPct > 0 ? C_EMERALD_MID : C_SLATE_600,
+      highlight: false,
+    },
+    {
+      no: '2.',
+      desc: 'MPPKVVCL Smart Feeder Demand Response & Solar Absorption Incentive (Session)',
+      sac: '998714',
+      qty: '1 Session',
+      rate: '₹0.00',
+      tod: 'Discom 100% Waiver',
+      amt: '₹0.00',
+      todColor: C_EMERALD_MID as [number,number,number],
+      highlight: false,
+    },
+    {
+      no: '3.',
+      desc: 'OCPI 2.2 Telemetry, Smart AMI Metering & Automated Billing Settlement',
+      sac: '998714',
+      qty: '1 Node',
+      rate: '₹0.00',
+      tod: 'Discom Waiver',
+      amt: '₹0.00',
+      todColor: C_SLATE_400 as [number,number,number],
+      highlight: false,
+    },
+  ]
+
+  let tY = y + 6.5
+  const rowH = 8
+  tableRows.forEach((row, i) => {
+    setFill(doc, i % 2 === 0 ? C_WHITE : C_SLATE_50)
+    doc.rect(MARGIN, tY, CONTENT_W, rowH, 'F')
+    hline(doc, tY + rowH, MARGIN, PAGE_W - MARGIN)
+
+    setTxt(doc, C_SLATE_600)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(6.5)
+    doc.text(row.no, tC1, tY + 5)
+
+    setTxt(doc, C_SLATE_900)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(6.5)
-    doc.setTextColor(100, 116, 139)
-    doc.text(label, x + 3, dy)
-    doc.setFont('helvetica', isBold ? 'bold' : 'normal')
-    doc.setTextColor(15, 23, 42)
-    doc.text(val, x + 35, dy)
-    dy += 4.8
-  }
+    doc.text(row.desc, tC2, tY + 5, { maxWidth: 88 })
 
-  printRow(leftX, 'Consumer Name:', data.userName, true)
-  printRow(leftX, 'Consumer / SSO ID:', data.userId)
-  printRow(leftX, 'Registered Mobile:', userPhone)
-  printRow(leftX, 'Vehicle Model:', data.vehicleModel)
-  printRow(leftX, 'Registration Number:', vehicleRegNo, true)
-  printRow(leftX, 'Battery Pack Spec:', `${data.batterySizeKwh} kWh Lithium Ion`)
+    setTxt(doc, C_SLATE_600)
+    doc.setFont('helvetica', 'normal')
+    doc.text(row.sac, tC3, tY + 5)
+    doc.text(row.qty, tC4, tY + 5)
+    doc.text(row.rate, tC5, tY + 5)
 
-  // Right Box: Official Bill & Connection Profile
-  const col2X = leftX + boxWidth + 4
-  doc.setFillColor(250, 250, 250)
-  doc.setDrawColor(203, 213, 225)
-  doc.roundedRect(col2X, y, boxWidth, boxHeight, 1.5, 1.5, 'FD')
+    setTxt(doc, row.todColor)
+    doc.setFont('helvetica', i === 0 ? 'bold' : 'normal')
+    doc.text(row.tod, tC6, tY + 5)
 
-  doc.setFillColor(241, 245, 249)
-  doc.rect(col2X, y, boxWidth, 5.5, 'F')
-  doc.setTextColor(15, 23, 42)
-  doc.setFontSize(7.2)
-  doc.setFont('helvetica', 'bold')
-  doc.text('BILL PARTICULARS & CONNECTION PROFILE', col2X + 3, y + 4)
-
-  dy = y + 9.5
-  printRow(col2X, 'Bill / Invoice No:', invoiceNo, true)
-  printRow(col2X, 'Bill Issue Date:', data.date)
-  printRow(col2X, 'Tariff Category:', 'LV-5.1 (Public EV Charging)')
-  printRow(col2X, 'Station Location:', `${data.stationName.substring(0, 18)} (${data.stationArea || 'Indore'})`)
-  printRow(col2X, 'Charger Dispenser / Bay:', `${bay.substring(0, 24)}`)
-  printRow(col2X, 'Contracted Speed / Port:', `${data.chargerSpeedKw} kW • ${data.portType}`)
-
-  // ── 3. METER READING & ENERGY PARTICULARS (Official Discom Meter Card) ──
-  y += boxHeight + 3
-  doc.setFillColor(248, 250, 252)
-  doc.setDrawColor(203, 213, 225)
-  doc.roundedRect(leftX, y, contentWidth, 14, 1.5, 1.5, 'FD')
-
-  // Meter table columns
-  doc.setTextColor(100, 116, 139)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(6.2)
-
-  const m1 = leftX + 4
-  const m2 = leftX + 42
-  const m3 = leftX + 80
-  const m4 = leftX + 118
-  const m5 = leftX + 154
-
-  doc.text('PREVIOUS READING (kWh)', m1, y + 4.5)
-  doc.text('CURRENT READING (kWh)', m2, y + 4.5)
-  doc.text('NET ENERGY BILLED (kWh)', m3, y + 4.5)
-  doc.text('POWER FACTOR (PF)', m4, y + 4.5)
-  doc.text('ToD TARIFF WINDOW', m5, y + 4.5)
-
-  doc.setTextColor(15, 23, 42)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(8)
-  doc.text(`${initialMeterKwh.toFixed(1)}`, m1, y + 10.5)
-  doc.text(`${finalMeterKwh.toFixed(1)}`, m2, y + 10.5)
-
-  doc.setTextColor(6, 78, 59)
-  doc.text(`${data.energyKwh.toFixed(1)} kWh`, m3, y + 10.5)
-
-  doc.setTextColor(15, 23, 42)
-  doc.text('0.98 Lag', m4, y + 10.5)
-
-  const todWindow = data.discountPct > 0 ? 'Solar Day (15% Rebate)' : 'Standard Grid Window'
-  doc.setTextColor(data.discountPct > 0 ? 6 : 15, data.discountPct > 0 ? 95 : 23, data.discountPct > 0 ? 70 : 42)
-  doc.text(todWindow, m5, y + 10.5)
-
-  // ── 4. OFFICIAL ITEMIZED BILLING CHARGES TABLE ──
-  y += 17
-  const tableHeaderY = y
-  const rowHeight = 6.8
-
-  doc.setFillColor(15, 23, 42) // Discom Slate-900 Header
-  doc.rect(leftX, tableHeaderY, contentWidth, 6.5, 'F')
-
-  doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(6.5)
-
-  const c1 = leftX + 3
-  const c2 = leftX + 10
-  const c3 = leftX + 90
-  const c4 = leftX + 112
-  const c5 = leftX + 130
-  const c6 = leftX + 152
-  const c7 = rightX - 3
-
-  doc.text('S.No.', c1, tableHeaderY + 4.4)
-  doc.text('DESCRIPTION OF ENERGY CHARGES & SERVICES', c2, tableHeaderY + 4.4)
-  doc.text('SAC CODE', c3, tableHeaderY + 4.4)
-  doc.text('UNITS (kWh)', c4, tableHeaderY + 4.4)
-  doc.text('RATE (₹)', c5, tableHeaderY + 4.4)
-  doc.text('ToD ADJUSTMENT', c6, tableHeaderY + 4.4)
-  doc.text('AMOUNT (₹)', c7, tableHeaderY + 4.4, { align: 'right' })
-
-  // Row 1: Energy Consumption Charges
-  let rY = tableHeaderY + 6.5
-  doc.setFillColor(255, 255, 255)
-  doc.rect(leftX, rY, contentWidth, rowHeight, 'F')
-  doc.setDrawColor(226, 232, 240)
-  doc.line(leftX, rY + rowHeight, rightX, rY + rowHeight)
-
-  doc.setTextColor(15, 23, 42)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(6.8)
-  doc.text('1.', c1, rY + 4.5)
-  doc.setFont('helvetica', 'bold')
-  doc.text(
-    invType === 'ECOPASS_TAP'
-      ? 'Electric Vehicle Energy Consumption (EcoPass Direct Metered Dispenser)'
-      : 'Electric Vehicle Energy Quota (Scheduled Smart Charging Session)',
-    c2, rY + 4.5
-  )
-  doc.setFont('helvetica', 'normal')
-  doc.text('998714', c3, rY + 4.5)
-  doc.text(`${data.energyKwh.toFixed(1)}`, c4, rY + 4.5)
-  doc.text(`₹${data.baseRatePerKwh.toFixed(2)}`, c5, rY + 4.5)
-
-  if (data.discountPct > 0) {
-    doc.setTextColor(6, 95, 70)
+    setTxt(doc, C_SLATE_900)
     doc.setFont('helvetica', 'bold')
-    doc.text(`-${data.discountPct}% (Green Solar)`, c6, rY + 4.5)
-  } else {
-    doc.setTextColor(100, 116, 139)
-    doc.text('Standard', c6, rY + 4.5)
-  }
+    doc.text(row.amt, tC7, tY + 5, { align: 'right' })
 
-  doc.setTextColor(15, 23, 42)
-  doc.setFont('helvetica', 'bold')
-  doc.text(`₹${data.totalAmountInr.toFixed(2)}`, c7, rY + 4.5, { align: 'right' })
-
-  // Row 2: Grid Peak Relief Rebate
-  rY += rowHeight
-  doc.setFillColor(248, 250, 252)
-  doc.rect(leftX, rY, contentWidth, rowHeight, 'F')
-  doc.line(leftX, rY + rowHeight, rightX, rY + rowHeight)
-
-  doc.setTextColor(15, 23, 42)
-  doc.setFont('helvetica', 'normal')
-  doc.text('2.', c1, rY + 4.5)
-  doc.text('MPPKVVCL Smart Feeder Demand Response & Solar Absorption Incentive', c2, rY + 4.5)
-  doc.text('998714', c3, rY + 4.5)
-  doc.text('1 Sess', c4, rY + 4.5)
-  doc.text('₹0.00', c5, rY + 4.5)
-  doc.setTextColor(6, 95, 70)
-  doc.setFont('helvetica', 'bold')
-  doc.text('100% Rebate', c6, rY + 4.5)
-  doc.setTextColor(15, 23, 42)
-  doc.text('₹0.00', c7, rY + 4.5, { align: 'right' })
-
-  // Row 3: Session Protocol & Telemetry Service
-  rY += rowHeight
-  doc.setFillColor(255, 255, 255)
-  doc.rect(leftX, rY, contentWidth, rowHeight, 'F')
-  doc.line(leftX, rY + rowHeight, rightX, rY + rowHeight)
-
-  doc.setTextColor(15, 23, 42)
-  doc.setFont('helvetica', 'normal')
-  doc.text('3.', c1, rY + 4.5)
-  doc.text('Hardware OCPI 2.2 Telemetry, Metering & Automated Settlement Service', c2, rY + 4.5)
-  doc.text('998714', c3, rY + 4.5)
-  doc.text('1 Node', c4, rY + 4.5)
-  doc.text('₹0.00', c5, rY + 4.5)
-  doc.setTextColor(100, 116, 139)
-  doc.text('Discom Waiver', c6, rY + 4.5)
-  doc.setTextColor(15, 23, 42)
-  doc.setFont('helvetica', 'bold')
-  doc.text('₹0.00', c7, rY + 4.5, { align: 'right' })
-
-  // Table Outer Frame
-  doc.setDrawColor(203, 213, 225)
-  doc.rect(leftX, tableHeaderY, contentWidth, rY + rowHeight - tableHeaderY)
-
-  // ── 5. BILL TOTALS & TAX BREAKDOWN ──
-  y = rY + rowHeight + 3
-  const summaryWidth = 84
-  const summaryX = rightX - summaryWidth
-  const leftMetaWidth = contentWidth - summaryWidth - 4
-
-  // Left Box: Amount in words & payment details
-  doc.setFillColor(250, 250, 250)
-  doc.setDrawColor(203, 213, 225)
-  doc.roundedRect(leftX, y, leftMetaWidth, 38, 1.5, 1.5, 'FD')
-
-  doc.setTextColor(100, 116, 139)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(6.2)
-  doc.text('TOTAL BILL AMOUNT IN WORDS:', leftX + 4, y + 4.8)
-
-  doc.setTextColor(6, 78, 59)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(7.2)
-  const amountWords = numberToWordsINR(data.grandTotalInr)
-  doc.text(amountWords, leftX + 4, y + 9.5)
-
-  doc.setDrawColor(226, 232, 240)
-  doc.line(leftX + 4, y + 12, leftX + leftMetaWidth - 4, y + 12)
-
-  // Payment status metadata
-  doc.setTextColor(100, 116, 139)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(6.2)
-  doc.text('PAYMENT ACKNOWLEDGMENT & GATEWAY SETTLEMENT:', leftX + 4, y + 16)
-
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(15, 23, 42)
-  doc.setFontSize(6.5)
-  doc.text(`Payment Mode: ${paymentMode}`, leftX + 4, y + 20.5)
-  doc.text(`Transaction Reference: ${transactionRef}`, leftX + 4, y + 25)
-  doc.text(`Payment Status: CLEARED & RECONCILED WITH MPPKVVCL ACCOUNTS`, leftX + 4, y + 29.5)
-
-  // Environmental Impact Ribbon
-  doc.setFillColor(236, 253, 245)
-  doc.roundedRect(leftX + 4, y + 31.8, leftMetaWidth - 8, 4.5, 1, 1, 'F')
-  doc.setTextColor(6, 95, 70)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(6.2)
-  doc.text(`🌱 Clean Grid Impact: ${carbonOffset} kg CO₂ saved  •  ${peakRelief} kW shifted from peak feeder load`, leftX + 6, y + 35)
-
-  // Right Side: Tax Calculations Box
-  doc.setFillColor(255, 255, 255)
-  doc.setDrawColor(203, 213, 225)
-  doc.roundedRect(summaryX, y, summaryWidth, 38, 1.5, 1.5, 'FD')
-
-  let tY = y + 5.2
-  const printTaxRow = (label: string, val: string, isGrandTotal = false) => {
-    if (isGrandTotal) {
-      doc.setFillColor(6, 78, 59)
-      doc.rect(summaryX, tY - 4.2, summaryWidth, 8.5, 'F')
-      doc.setTextColor(255, 255, 255)
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(8)
-      doc.text(label, summaryX + 4, tY + 1.5)
-      doc.text(val, rightX - 4, tY + 1.5, { align: 'right' })
-    } else {
-      doc.setTextColor(71, 85, 105)
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(6.8)
-      doc.text(label, summaryX + 4, tY)
-      doc.setTextColor(15, 23, 42)
-      doc.setFont('helvetica', 'bold')
-      doc.text(val, rightX - 4, tY, { align: 'right' })
-    }
-    tY += 5.5
-  }
-
-  const cgst = data.gstInr / 2
-  const sgst = data.gstInr / 2
-
-  printTaxRow('Energy Charges (Taxable):', `₹${data.totalAmountInr.toFixed(2)}`)
-  printTaxRow('Central GST (CGST @ 9.0%):', `₹${cgst.toFixed(2)}`)
-  printTaxRow('State GST (SGST @ 9.0%):', `₹${sgst.toFixed(2)}`)
-  printTaxRow('Total GST Tax (18.0%):', `₹${data.gstInr.toFixed(2)}`)
-  printTaxRow('TOTAL AMOUNT PAYABLE:', `₹${data.grandTotalInr.toFixed(2)}`, true)
-
-  // ── 6. VERIFICATION QR CODE, OFFICIAL TERMS & SIGNATORY ──
-  y = 176
-  const qrAreaWidth = 36
-  const termsWidth = contentWidth - qrAreaWidth - 54
-
-  // QR Code Box
-  doc.setFillColor(250, 250, 250)
-  doc.setDrawColor(203, 213, 225)
-  doc.roundedRect(leftX, y, qrAreaWidth, 47, 1.5, 1.5, 'FD')
-
-  doc.addImage(qrDataUrl, 'PNG', leftX + 3, y + 2.5, 30, 30)
-  doc.setTextColor(6, 78, 59)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(6)
-  doc.text('DISCOM SCANNABLE QR', leftX + qrAreaWidth / 2, y + 35.5, { align: 'center' })
-  doc.setTextColor(100, 116, 139)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(5.5)
-  doc.text('Gun Terminal Auto-Unlock', leftX + qrAreaWidth / 2, y + 39, { align: 'center' })
-  doc.text('Cryptographically Verified', leftX + qrAreaWidth / 2, y + 42.5, { align: 'center' })
-
-  // Middle Terms & Conditions
-  const termsX = leftX + qrAreaWidth + 3
-  doc.setFillColor(255, 255, 255)
-  doc.setDrawColor(203, 213, 225)
-  doc.roundedRect(termsX, y, termsWidth, 47, 1.5, 1.5, 'FD')
-
-  doc.setTextColor(15, 23, 42)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(6.8)
-  doc.text('STATUTORY TERMS, CONDITIONS & CONSUMER INSTRUCTIONS:', termsX + 3, y + 4.8)
-
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(5.9)
-  doc.setTextColor(71, 85, 105)
-  const terms = [
-    '1. This document is a computer-generated GST Tax Invoice & Electricity Bill under Sec 31 of CGST Act 2017.',
-    '2. Input Tax Credit (ITC) is admissible for commercial fleet operators and business GSTIN holders.',
-    '3. For slot bookings: Please connect vehicle within 15 minutes of scheduled window to avoid auto-release.',
-    '4. For EcoPass tap: Metered telemetry is synchronized directly with MPPKVVCL Smart Grid AMI network.',
-    '5. Energy charges are computed strictly in compliance with MPERC (Electricity Regulatory Commission) orders.',
-    '6. 24x7 Discom Toll-Free Grievance & Emergency Line: Dial 1912 | Email: support@chargesense.mp.gov.in',
-  ]
-  let termY = y + 9.2
-  terms.forEach(t => {
-    doc.text(t, termsX + 3, termY)
-    termY += 4.0
+    tY += rowH
   })
 
-  // Right Signatory Block
-  const sigX = termsX + termsWidth + 3
-  const sigWidth = rightX - sigX
-  doc.setFillColor(250, 250, 250)
-  doc.setDrawColor(203, 213, 225)
-  doc.roundedRect(sigX, y, sigWidth, 47, 1.5, 1.5, 'FD')
+  // Table outer border
+  setDraw(doc, C_SLATE_200)
+  doc.setLineWidth(0.35)
+  doc.rect(MARGIN, y, CONTENT_W, tY - y, 'S')
 
-  doc.setTextColor(15, 23, 42)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(6.5)
-  doc.text('FOR M.P. PASCHIM KSHETRA', sigX + sigWidth / 2, y + 5.5, { align: 'center' })
-  doc.text('VIDYUT VITARAN CO. LTD.', sigX + sigWidth / 2, y + 9.0, { align: 'center' })
+  y = tY + 4
 
-  // Digital Signature Stamp Visual
-  doc.setFillColor(236, 253, 245)
-  doc.setDrawColor(16, 185, 129)
-  doc.roundedRect(sigX + 3, y + 12, sigWidth - 6, 14, 1.5, 1.5, 'FD')
-  doc.setTextColor(6, 95, 70)
+  // ════════════════════════════════════════════════════════════════════════════
+  //  BLOCK 6 — TOTALS + AMOUNT IN WORDS (SIDE BY SIDE)
+  // ════════════════════════════════════════════════════════════════════════════
+  const summaryBoxW = 82
+  const leftMetaW   = CONTENT_W - summaryBoxW - 3
+  const summaryX    = PAGE_W - MARGIN - summaryBoxW
+
+  // Left meta box
+  setFill(doc, C_SLATE_50)
+  setDraw(doc, C_SLATE_200)
+  doc.setLineWidth(0.3)
+  doc.roundedRect(MARGIN, y, leftMetaW, 40, 1.5, 1.5, 'FD')
+
+  setTxt(doc, C_SLATE_400)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(6.2)
-  doc.text('DIGITALLY SIGNED', sigX + sigWidth / 2, y + 17, { align: 'center' })
+  doc.text('TOTAL BILL AMOUNT IN WORDS', MARGIN + 4, y + 5)
+
+  setTxt(doc, C_EMERALD_DEEP)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7.5)
+  const amtWords = numberToWordsINR(data.grandTotalInr)
+  doc.text(amtWords, MARGIN + 4, y + 11, { maxWidth: leftMetaW - 8 })
+
+  hline(doc, y + 16, MARGIN + 4, MARGIN + leftMetaW - 4)
+
+  setTxt(doc, C_SLATE_400)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(6.2)
+  doc.text('PAYMENT ACKNOWLEDGMENT', MARGIN + 4, y + 21)
+
+  setTxt(doc, C_SLATE_900)
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(5.3)
-  doc.text('Smart Grid Automated Gateway', sigX + sigWidth / 2, y + 20.5, { align: 'center' })
-  doc.text('Auth ID: MPPKVVCL-EV-AUTH', sigX + sigWidth / 2, y + 23.8, { align: 'center' })
+  doc.setFontSize(6.8)
+  doc.text(`Mode:  ${payMode}`, MARGIN + 4, y + 27)
+  doc.text(`Reference:  ${txnRef}`, MARGIN + 4, y + 32.5)
 
+  // Green impact badge
+  setFill(doc, C_EMERALD_LIGHT)
+  doc.roundedRect(MARGIN + 4, y + 34, leftMetaW - 8, 4, 1, 1, 'F')
+  setTxt(doc, C_EMERALD_MID)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(6)
+  doc.text(
+    `🌱  CO₂ Saved: ${carbonKg} kg   •   ${peakKw} kW shifted off-peak feeder demand`,
+    MARGIN + 6, y + 37.3
+  )
+
+  // Right summary box
+  setFill(doc, C_WHITE)
+  setDraw(doc, C_SLATE_200)
+  doc.roundedRect(summaryX, y, summaryBoxW, 40, 1.5, 1.5, 'FD')
+
+  const printSummaryRow = (label: string, val: string, isTotal: boolean, isFirst: boolean) => {
+    const rowBg   = isTotal ? C_EMERALD_DEEP : isFirst ? C_SLATE_50 : C_WHITE
+    const textClr = isTotal ? C_WHITE : C_SLATE_900
+    const lClr    = isTotal ? C_WHITE : C_SLATE_600
+    const fs      = isTotal ? 8.5 : 7
+
+    setFill(doc, rowBg)
+    const rH = isTotal ? 10 : 7.5
+    doc.rect(summaryX + 0.5, tSumY - 0.5, summaryBoxW - 1, rH, 'F')
+    hline(doc, tSumY + rH - 1, summaryX + 1, summaryX + summaryBoxW - 1)
+
+    setTxt(doc, lClr as [number,number,number])
+    doc.setFont('helvetica', isTotal ? 'bold' : 'normal')
+    doc.setFontSize(isTotal ? 7.5 : 6.5)
+    doc.text(label, summaryX + 4, tSumY + (isTotal ? 6 : 4.5))
+
+    setTxt(doc, textClr as [number,number,number])
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(fs)
+    doc.text(val, summaryX + summaryBoxW - 4, tSumY + (isTotal ? 6 : 4.5), { align: 'right' })
+
+    tSumY += rH
+  }
+
+  let tSumY = y + 2
+  printSummaryRow('Energy Charges (Taxable):', `₹${data.totalAmountInr.toFixed(2)}`, false, true)
+  printSummaryRow('CGST @ 9.00%:', `₹${cgst.toFixed(2)}`, false, false)
+  printSummaryRow('SGST @ 9.00%:', `₹${sgst.toFixed(2)}`, false, true)
+  printSummaryRow('Total GST (18%):', `₹${data.gstInr.toFixed(2)}`, false, false)
+  printSummaryRow('TOTAL PAYABLE:', `₹${data.grandTotalInr.toFixed(2)}`, true, false)
+
+  y += 44
+
+  // ════════════════════════════════════════════════════════════════════════════
+  //  BLOCK 7 — QR CODE + STATUTORY TERMS + SIGNATORY
+  // ════════════════════════════════════════════════════════════════════════════
+  y = sectionHeader(doc, y, '  VERIFICATION, TERMS & AUTHORIZED SIGNATORY')
+
+  const qrW    = 42
+  const sigW   = 48
+  const termsW = CONTENT_W - qrW - sigW - 6
+  const termsX2 = MARGIN + qrW + 3
+  const sigX   = termsX2 + termsW + 3
+  const blockH = 52
+
+  // QR box
+  setFill(doc, C_WHITE)
+  setDraw(doc, C_SLATE_200)
+  doc.setLineWidth(0.3)
+  doc.roundedRect(MARGIN, y, qrW, blockH, 1.5, 1.5, 'FD')
+  doc.addImage(qrDataUrl, 'PNG', MARGIN + 3, y + 2.5, 36, 36)
+  setTxt(doc, C_EMERALD_DEEP)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(6.2)
-  doc.setTextColor(15, 23, 42)
-  doc.text('Authorized Signatory', sigX + sigWidth / 2, y + 32, { align: 'center' })
-
+  doc.text('MPPKVVCL VERIFIED QR', MARGIN + qrW / 2, y + 41, { align: 'center' })
+  setTxt(doc, C_SLATE_400)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(5.5)
-  doc.setTextColor(100, 116, 139)
-  doc.text('EV Infrastructure & AMI Cell', sigX + sigWidth / 2, y + 36, { align: 'center' })
-  doc.text(`Timestamp: ${new Date().toLocaleDateString('en-IN')}`, sigX + sigWidth / 2, y + 39.5, { align: 'center' })
-  doc.text('Indore Head Office', sigX + sigWidth / 2, y + 43, { align: 'center' })
+  doc.text('Scan to Verify & Unlock Dispenser', MARGIN + qrW / 2, y + 45.5, { align: 'center' })
+  doc.text('SHA-256 Cryptographically Signed', MARGIN + qrW / 2, y + 49.5, { align: 'center' })
 
-  // Bottom Footer Bar
-  const footerY = doc.internal.pageSize.getHeight() - 7
-  doc.setDrawColor(203, 213, 225)
-  doc.line(leftX, footerY - 1.5, rightX, footerY - 1.5)
+  // Terms box
+  doc.roundedRect(termsX2, y, termsW, blockH, 1.5, 1.5, 'FD')
+  setTxt(doc, C_SLATE_900)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(6.5)
+  doc.text('STATUTORY TERMS & CONSUMER INSTRUCTIONS', termsX2 + 3, y + 5.5)
+  hline(doc, y + 7.5, termsX2 + 3, termsX2 + termsW - 3)
 
-  doc.setFontSize(5.8)
-  doc.setTextColor(148, 163, 184)
+  const terms = [
+    '1. This is a computer-generated GST Tax Invoice under Sec. 31 of CGST Act, 2017. No signature required.',
+    '2. Input Tax Credit (ITC) is admissible for commercial fleet operators & business GSTIN holders.',
+    '3. Slot Bookings: Connect vehicle within 15 minutes of scheduled window to avoid auto-release of bay.',
+    '4. EcoPass Tap: Metered telemetry is synchronized with MPPKVVCL Smart Grid AMI network in real-time.',
+    '5. Energy charges comply strictly with MPERC Tariff Orders (latest revision) for LV-5.1 category.',
+    '6. Grievances & 24×7 Emergency: Dial 1912  |  Email: support@chargesense.mp.gov.in',
+    '7. This bill is valid for GST Input Tax Credit claim. GSTIN: 23AAACM1234F1Z5 (State Code: 23 – M.P.)',
+  ]
+
+  let termY = y + 11
+  setTxt(doc, C_SLATE_600)
   doc.setFont('helvetica', 'normal')
+  doc.setFontSize(6)
+  terms.forEach(t => {
+    doc.text(t, termsX2 + 3, termY, { maxWidth: termsW - 6 })
+    termY += 5.5
+  })
+
+  // Signatory box
+  setFill(doc, C_SLATE_50)
+  doc.roundedRect(sigX, y, sigW, blockH, 1.5, 1.5, 'FD')
+
+  setTxt(doc, C_EMERALD_DEEP)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(7)
+  doc.text('FOR M.P. PASCHIM KSHETRA', sigX + sigW / 2, y + 7, { align: 'center' })
+  doc.text('VIDYUT VITARAN CO. LTD.', sigX + sigW / 2, y + 12, { align: 'center' })
+
+  // Digital Stamp
+  setFill(doc, C_EMERALD_LIGHT)
+  setDraw(doc, C_EMERALD_MID)
+  doc.setLineWidth(0.5)
+  doc.roundedRect(sigX + 4, y + 15, sigW - 8, 18, 2, 2, 'FD')
+  setTxt(doc, C_EMERALD_DEEP)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(6.8)
+  doc.text('DIGITALLY SIGNED', sigX + sigW / 2, y + 21, { align: 'center' })
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(5.5)
+  setTxt(doc, C_SLATE_600)
+  doc.text('Smart Grid Auto Gateway', sigX + sigW / 2, y + 26, { align: 'center' })
+  doc.text(`Auth: MPPKVVCL-EV-${data.bookingId}`, sigX + sigW / 2, y + 30, { align: 'center' })
+
+  hline(doc, y + 35.5, sigX + 4, sigX + sigW - 4)
+
+  setTxt(doc, C_SLATE_900)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(6.5)
+  doc.text('Authorized Signatory', sigX + sigW / 2, y + 40, { align: 'center' })
+  setTxt(doc, C_SLATE_400)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(5.8)
+  doc.text('EV Infrastructure & AMI Cell', sigX + sigW / 2, y + 45, { align: 'center' })
+  doc.text(`Date: ${new Date().toLocaleDateString('en-IN')}`, sigX + sigW / 2, y + 49.5, { align: 'center' })
+
+  y += blockH + 4
+
+  // ════════════════════════════════════════════════════════════════════════════
+  //  BLOCK 8 — PAYMENT STATUS BANNER
+  // ════════════════════════════════════════════════════════════════════════════
+  setFill(doc, C_EMERALD_LIGHT)
+  setDraw(doc, C_EMERALD_MID)
+  doc.setLineWidth(0.4)
+  doc.rect(MARGIN, y, CONTENT_W, 9, 'FD')
+
+  setTxt(doc, C_EMERALD_DEEP)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(9)
+  doc.text('✓  PAYMENT CONFIRMED & RECONCILED WITH MPPKVVCL ACCOUNTS', COL_MID, y + 3.5, { align: 'center' })
+  doc.setFontSize(6.5)
+  doc.setFont('helvetica', 'normal')
+  setTxt(doc, C_EMERALD_MID)
+  doc.text(`Transaction Ref: ${txnRef}   •   Mode: ${payMode}   •   Status: CLEARED`, COL_MID, y + 7.5, { align: 'center' })
+
+  y += 11
+
+  // ════════════════════════════════════════════════════════════════════════════
+  //  FOOTER
+  // ════════════════════════════════════════════════════════════════════════════
+  const footY = PAGE_H - 7
+  hline(doc, footY - 1, MARGIN, PAGE_W - MARGIN, 0.4)
+
+  setTxt(doc, C_SLATE_400)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(5.5)
   doc.text(
-    `ChargeSense AI & MPPKVVCL Smart Grid Platform  •  Official Bill Ref: ${invoiceNo}  •  Page 1 of 1`,
-    leftX,
-    footerY + 1.8
+    `ChargeSense AI • MPPKVVCL Smart Grid Platform  •  Bill Ref: ${invoiceNo}  •  Page 1 of 1`,
+    MARGIN, footY + 2
   )
-  doc.text('Digitally Authenticated Electricity Bill  •  100% Valid Tax Invoice', rightX, footerY + 1.8, { align: 'right' })
+  doc.text('Digitally Authenticated Electricity Bill  •  100% Valid GST Tax Invoice', PAGE_W - MARGIN, footY + 2, { align: 'right' })
+
+  // Tricolour footer stripe
+  setFill(doc, C_SAFFRON)
+  doc.rect(0, PAGE_H - 2.5, PAGE_W, 1, 'F')
+  setFill(doc, C_WHITE)
+  doc.rect(0, PAGE_H - 1.5, PAGE_W, 0.5, 'F')
+  setFill(doc, C_EMERALD_MID)
+  doc.rect(0, PAGE_H - 1, PAGE_W, 1, 'F')
 
   return doc
 }

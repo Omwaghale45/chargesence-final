@@ -331,7 +331,7 @@ export default function EVComparator() {
         <div className="max-w-7xl mx-auto">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold uppercase tracking-wider mb-4">
             <ArrowLeftRight className="w-4 h-4 text-emerald-600" />
-            Ecogears EV Comparator • All-India Electric Vehicle Benchmark
+            ChargeSense EV Comparator • All-India Electric Vehicle Benchmark
           </div>
 
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-tight font-space">

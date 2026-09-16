@@ -38,7 +38,7 @@ import UserNearestStations from './pages/UserNearestStations'
 import UserBookings from './pages/UserBookings'
 import UserEcoPassCard from './pages/UserEcoPassCard'
 
-// Ecogears-Inspired Public Feature Pages
+// Public Feature Pages
 import EVCatalog from './pages/EVCatalog'
 import EVComparator from './pages/EVComparator'
 import EVJourneyPlanner from './pages/EVJourneyPlanner'
@@ -53,7 +53,7 @@ import { AboutChargeSense } from './pages/AboutChargeSense'
 
 import { useAuth } from './context/AuthContext'
 
-// Ecogears-Exact Two-Tier Public Navigation
+// Two-Tier Public Navigation
 function PublicLayout({ children }: { children: React.ReactNode }) {
   const { user, logout, openLoginModal, quickLogin } = useAuth()
   const navigate = useNavigate()
@@ -186,7 +186,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      {/* Ecogears-Style Full Footer */}
+      {/* Full Footer */}
       <footer className="bg-white border-t border-slate-200 py-12 text-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 mb-8">
@@ -219,7 +219,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-400">
-            <span>© 2026 ChargeSense AI & MPPKVVCL. Inspired by Ecogears.in for the Indian EV ecosystem.</span>
+            <span>© 2026 ChargeSense AI & MPPKVVCL. India's Intelligent EV Charging & Grid Orchestration Platform.</span>
             <span>Indore Smart Grid Node • Privacy Policy • Terms of Service</span>
           </div>
         </div>
@@ -488,7 +488,7 @@ export default function App() {
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col relative overflow-hidden bg-white">
         
-        {/* Top Header Bar for Desktop - Ecogears Styled */}
+        {/* Top Header Bar for Desktop */}
         <div className="hidden md:flex items-center justify-between px-8 py-3 border-b border-slate-200 bg-white/95 backdrop-blur-md relative z-20 shadow-sm">
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-3 text-xs text-slate-500">
