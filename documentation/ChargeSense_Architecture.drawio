@@ -1,0 +1,102 @@
+<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+
+<!-- ── TITLE ── -->
+<mxCell id="100" value="ChargeSense AI — System Architecture" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=18;fontStyle=1;fontColor=#064E3B;" vertex="1" parent="1"><mxGeometry x="120" y="20" width="760" height="40" as="geometry"/></mxCell>
+
+<!-- ══════════════════════════════════════════
+     ROW 1 — USERS
+══════════════════════════════════════════ -->
+<mxCell id="200" value="USERS" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=1;fontColor=#475569;" vertex="1" parent="1"><mxGeometry x="20" y="80" width="80" height="30" as="geometry"/></mxCell>
+
+<mxCell id="201" value="🚗 EV Driver / Commuter" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#059669;fontStyle=1;fontSize=11;" vertex="1" parent="1"><mxGeometry x="120" y="80" width="180" height="50" as="geometry"/></mxCell>
+<mxCell id="202" value="⚡ DISCOM / Grid Engineer" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontSize=11;" vertex="1" parent="1"><mxGeometry x="330" y="80" width="180" height="50" as="geometry"/></mxCell>
+<mxCell id="203" value="🏢 CPO / Station Host" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontStyle=1;fontSize=11;" vertex="1" parent="1"><mxGeometry x="540" y="80" width="180" height="50" as="geometry"/></mxCell>
+<mxCell id="204" value="🔬 AI Researcher" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#7C3AED;fontStyle=1;fontSize=11;" vertex="1" parent="1"><mxGeometry x="750" y="80" width="130" height="50" as="geometry"/></mxCell>
+
+<!-- ══════════════════════════════════════════
+     ROW 2 — WEB PLATFORM
+══════════════════════════════════════════ -->
+<mxCell id="300" value="ChargeSense AI — Web Platform (React 18 + TypeScript + Vite SPA)&#xa;Deployed on Vercel CDN | Role-Based Access (RBAC) | React Router v7" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#064E3B;strokeColor=#022C22;fontColor=#FFFFFF;fontSize=12;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="120" y="190" width="760" height="55" as="geometry"/></mxCell>
+
+<!-- arrows users → platform -->
+<mxCell id="a1" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="201" target="300" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="a2" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="202" target="300" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="a3" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="203" target="300" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="a4" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="204" target="300" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+<!-- ══════════════════════════════════════════
+     ROW 3 — FOUR FEATURE PILLARS
+══════════════════════════════════════════ -->
+<mxCell id="400" value="FEATURE PILLARS" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=1;fontColor=#475569;" vertex="1" parent="1"><mxGeometry x="20" y="305" width="90" height="30" as="geometry"/></mxCell>
+
+<!-- PILLAR A: EV Driver -->
+<mxCell id="401" value="🚗 EV DRIVER PORTAL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#059669;fontStyle=1;fontSize=11;" vertex="1" parent="1"><mxGeometry x="120" y="300" width="180" height="40" as="geometry"/></mxCell>
+<mxCell id="401a" value="• EcoPass RFID Card&#xa;• Smart Slot Booking&#xa;• My Bookings (OTP/QR)&#xa;• Nearest Stations&#xa;• EV Journey Planner&#xa;• PDF Tax Invoice" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;fontSize=10;align=left;" vertex="1" parent="1"><mxGeometry x="120" y="345" width="180" height="100" as="geometry"/></mxCell>
+
+<!-- PILLAR B: DISCOM -->
+<mxCell id="402" value="⚡ DISCOM / GRID OPS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontSize=11;" vertex="1" parent="1"><mxGeometry x="330" y="300" width="180" height="40" as="geometry"/></mxCell>
+<mxCell id="402a" value="• 24h Demand Forecast&#xa;• Feeder Health Analytics&#xa;• Load Shedding Alerts&#xa;• GIS Spatial Map&#xa;• Plan Generator&#xa;• Approval Workflow" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;fontSize=10;align=left;" vertex="1" parent="1"><mxGeometry x="330" y="345" width="180" height="100" as="geometry"/></mxCell>
+
+<!-- PILLAR C: AI Models -->
+<mxCell id="403" value="🧠 AI / ML MODELS HUB" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#7C3AED;fontStyle=1;fontSize=11;" vertex="1" parent="1"><mxGeometry x="540" y="300" width="180" height="40" as="geometry"/></mxCell>
+<mxCell id="403a" value="• PINN Grid Forecaster&#xa;• GNN Charger Placement&#xa;• RL Dynamic Tariff Agent&#xa;• V2G Degradation Model&#xa;• Solar Synergy Index&#xa;• ROI Benchmark" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FAF5FF;strokeColor=#7C3AED;fontSize=10;align=left;" vertex="1" parent="1"><mxGeometry x="540" y="345" width="180" height="100" as="geometry"/></mxCell>
+
+<!-- PILLAR D: CPO -->
+<mxCell id="404" value="🏢 CPO / HOST PORTAL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontStyle=1;fontSize=11;" vertex="1" parent="1"><mxGeometry x="750" y="300" width="130" height="40" as="geometry"/></mxCell>
+<mxCell id="404a" value="• Host Onboarding&#xa;• ROI Simulator&#xa;• CAPEX/OPEX P&amp;L&#xa;• Partner Portal" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;fontSize=10;align=left;" vertex="1" parent="1"><mxGeometry x="750" y="345" width="130" height="100" as="geometry"/></mxCell>
+
+<!-- arrows platform → pillars -->
+<mxCell id="b1" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="300" target="401" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="b2" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="300" target="402" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="b3" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="300" target="403" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="b4" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="300" target="404" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+<!-- ══════════════════════════════════════════
+     ROW 4 — SHARED SERVICES
+══════════════════════════════════════════ -->
+<mxCell id="500" value="SHARED SERVICES" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=1;fontColor=#475569;" vertex="1" parent="1"><mxGeometry x="20" y="505" width="90" height="30" as="geometry"/></mxCell>
+
+<mxCell id="501" value="📄 jsPDF Engine&#xa;GST Tax Invoice + QR" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="120" y="510" width="160" height="55" as="geometry"/></mxCell>
+<mxCell id="502" value="🗺️ Leaflet + OpenStreetMap&#xa;GIS Spatial Viewer" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="295" y="510" width="160" height="55" as="geometry"/></mxCell>
+<mxCell id="503" value="📊 Recharts&#xa;Data Visualizations" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="470" y="510" width="160" height="55" as="geometry"/></mxCell>
+<mxCell id="504" value="🔐 AuthContext (RBAC)&#xa;Multi-role Session" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#7C3AED;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="645" y="510" width="160" height="55" as="geometry"/></mxCell>
+
+<!-- arrows pillars → shared services -->
+<mxCell id="c1" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="401a" target="501" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="c2" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="402a" target="502" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="c3" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="403a" target="503" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="c4" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="404a" target="504" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+<!-- ══════════════════════════════════════════
+     ROW 5 — DATA & ML LAYER
+══════════════════════════════════════════ -->
+<mxCell id="600" value="DATA &amp; ML TRAINING" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=1;fontColor=#475569;" vertex="1" parent="1"><mxGeometry x="20" y="625" width="90" height="30" as="geometry"/></mxCell>
+
+<mxCell id="601" value="🐍 Python Training Scripts&#xa;(PINN · GNN · Q-Learning)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#15803D;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="120" y="630" width="195" height="55" as="geometry"/></mxCell>
+<mxCell id="602" value="📂 Calibrated Datasets&#xa;Indore Feeder · Solar · V2G" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#15803D;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="330" y="630" width="195" height="55" as="geometry"/></mxCell>
+<mxCell id="603" value="🧮 Pretrained Weights&#xa;pinn_demand_model.npz" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#15803D;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="540" y="630" width="195" height="55" as="geometry"/></mxCell>
+<mxCell id="604" value="📋 Seeded Mock DB&#xa;12 Indore Pincodes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#15803D;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="750" y="630" width="130" height="55" as="geometry"/></mxCell>
+
+<!-- arrows shared services → data -->
+<mxCell id="d1" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="501" target="601" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="d2" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="503" target="602" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="d3" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="504" target="603" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="d4" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="502" target="604" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+<!-- ══════════════════════════════════════════
+     ROW 6 — INFRASTRUCTURE
+══════════════════════════════════════════ -->
+<mxCell id="700" value="INFRASTRUCTURE" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontStyle=1;fontColor=#475569;" vertex="1" parent="1"><mxGeometry x="20" y="750" width="90" height="30" as="geometry"/></mxCell>
+
+<mxCell id="701" value="🐙 GitHub&#xa;flatcircle/chargesenseV2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#334155;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="120" y="755" width="175" height="55" as="geometry"/></mxCell>
+<mxCell id="702" value="▲ Vercel CDN&#xa;Auto-Deploy + SPA Rewrites" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#334155;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="315" y="755" width="175" height="55" as="geometry"/></mxCell>
+<mxCell id="703" value="🌐 OpenStreetMap API&#xa;Map Tiles (Free / Open)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#334155;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="510" y="755" width="175" height="55" as="geometry"/></mxCell>
+<mxCell id="704" value="🔑 MPPKVVCL&#xa;GSTIN / Discom Credentials" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#334155;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="705" y="755" width="175" height="55" as="geometry"/></mxCell>
+
+<!-- arrows data → infra -->
+<mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="601" target="701" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="602" target="702" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="603" target="703" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="604" target="704" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+</root></mxGraphModel>
