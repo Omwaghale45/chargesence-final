@@ -33,4 +33,7 @@ dist-ssr
 
 # Local assets / screenshots
 cars models/
+documentation/
+generate_synopsis_docx.py
+generate-synopsis-pdf.mjs
 
