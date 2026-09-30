@@ -65,6 +65,25 @@ export default function PINNForecast() {
     })
   }, [scenario, lambda])
 
+  // Automatically sync 24h numerical predictions to MongoDB Atlas for next-day model retraining
+  useState(() => {
+    import('../services/apiService').then(({ logPredictionTelemetryToDb }) => {
+      const records = hourlyData.map(d => ({
+        modelType: 'PINN_FORECAST' as const,
+        dateStr: new Date().toISOString().split('T')[0],
+        hour: d.hourNum,
+        feederId: 'FEEDER-IND-SS33KV',
+        substationName: 'Vijay Nagar 33kV Feeder 04',
+        actualLoadKw: d.actual,
+        pinnForecastKw: d.pinn,
+        standardDnnKw: d.standard,
+        thermalCapacityKw: d.thermalLimit,
+        thermalViolationFlag: d.isTripRisk
+      }));
+      logPredictionTelemetryToDb(records);
+    });
+  })
+
   const stdMAE = Math.round(hourlyData.reduce((s, d) => s + d.standardMAE, 0) / hourlyData.length)
   const pinnMAE = Math.round(hourlyData.reduce((s, d) => s + d.pinnMAE, 0) / hourlyData.length)
   const improvement = stdMAE > 0 ? Math.round((1 - pinnMAE / stdMAE) * 100) : 0

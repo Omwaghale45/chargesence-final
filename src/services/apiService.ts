@@ -17,7 +17,75 @@ export interface BookingPayload {
   isOffPeak?: boolean;
 }
 
-// ── Stations API ──
+export interface DriverSyncPayload {
+  clerkId?: string;
+  email: string;
+  name: string;
+  phone?: string;
+  vehicleModel?: string;
+  batteryCapacityKwh?: number;
+  loginMethod?: 'CLERK' | 'EMAIL' | 'DEV_BYPASS';
+}
+
+export interface ManagerLoginPayload {
+  username: string;
+  password?: string;
+}
+
+export interface ProposalPayload {
+  proposalId?: string;
+  title: string;
+  pincodeId?: string;
+  substationNode: string;
+  targetArea: string;
+  proposedCapacityKw: number;
+  chargerCount: number;
+  chargerTypes?: string[];
+  estimatedCostInr: number;
+  estimatedRevenueInrPerMonth: number;
+  annualV2gRevenueInr?: number;
+  paybackMonths: number;
+  fiveYearProfitInr: number;
+  status?: string;
+  priorityScore?: number;
+  proposerName: string;
+  proposerEmail?: string;
+  proposerPhone?: string;
+  solarIntegrationKw?: number;
+  rationale?: string;
+}
+
+export interface PredictionTelemetryPayload {
+  modelType: 'PINN_FORECAST' | 'RL_DQN_TARIFF' | 'GNN_SITING' | 'FEEDER_TELEMETRY' | 'V2G_ARBITRAGE';
+  timestamp?: Date | string;
+  dateStr?: string;
+  hour?: number;
+  feederId?: string;
+  substationName?: string;
+  temperatureC?: number;
+  actualLoadKw?: number;
+  baselineLoadKw?: number;
+  pinnForecastKw?: number;
+  standardDnnKw?: number;
+  solarGenerationKw?: number;
+  thermalCapacityKw?: number;
+  physicsResidualLoss?: number;
+  thermalViolationFlag?: boolean;
+  baseTariffInr?: number;
+  solarDiscountInr?: number;
+  peakSurgeInr?: number;
+  finalDynamicTariffInr?: number;
+  evLoadShiftedKw?: number;
+  gridStressIndex?: number;
+  nodeRank?: number;
+  gnnSitingScore?: number;
+  degreeCentrality?: number;
+  connectivityScore?: number;
+  trafficDensityIndex?: number;
+  metadata?: Record<string, any>;
+}
+
+// ── 1. Stations API ──
 export async function getStations() {
   try {
     const res = await axios.get(`${API_BASE}/stations`, { timeout: 4000 });
@@ -30,7 +98,7 @@ export async function getStations() {
   return MOCK_DB.stations;
 }
 
-// ── Bookings API ──
+// ── 2. Bookings API (MongoDB Atlas) ──
 export async function getBookings(userId?: string) {
   try {
     const url = userId ? `${API_BASE}/bookings?userId=${encodeURIComponent(userId)}` : `${API_BASE}/bookings`;
@@ -41,7 +109,6 @@ export async function getBookings(userId?: string) {
   } catch (err) {
     console.info('Using local bookings cache:', err);
   }
-  // Return saved local bookings if any
   try {
     const local = localStorage.getItem('chargesense_user_bookings');
     if (local) return JSON.parse(local);
@@ -55,7 +122,6 @@ export async function createBooking(payload: BookingPayload) {
   try {
     const res = await axios.post(`${API_BASE}/bookings`, payload, { timeout: 5000 });
     if (res.data) {
-      // Also sync to local storage for instant offline resilience
       saveToLocalBookings(res.data);
       return { success: true, data: res.data };
     }
@@ -63,7 +129,6 @@ export async function createBooking(payload: BookingPayload) {
     console.warn('API sync fallback to local storage:', err.message);
   }
 
-  // Fallback storage when offline or without live backend
   const fallbackBooking = {
     _id: `BK-MONGO-${Date.now().toString().slice(-4)}`,
     id: `BK-IND-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -82,4 +147,81 @@ function saveToLocalBookings(booking: any) {
   } catch (e) {
     console.error(e);
   }
+}
+
+// ── 3. Driver Auth Sync (MongoDB Atlas) ──
+export async function syncDriverLoginToDb(payload: DriverSyncPayload) {
+  try {
+    const res = await axios.post(`${API_BASE}/auth/driver-sync`, payload, { timeout: 5000 });
+    return res.data;
+  } catch (err: any) {
+    console.warn('Driver DB sync fallback:', err?.message || err);
+    return { success: false, offline: true };
+  }
+}
+
+// ── 4. Manager Login Logger (MongoDB Atlas) ──
+export async function recordManagerLoginToDb(payload: ManagerLoginPayload) {
+  try {
+    const res = await axios.post(`${API_BASE}/auth/manager-login`, payload, { timeout: 5000 });
+    return res.data;
+  } catch (err: any) {
+    console.warn('Manager login DB sync fallback:', err?.message || err);
+    return { success: false, offline: true };
+  }
+}
+
+// ── 5. Proposals API (MongoDB Atlas) ──
+export async function getProposalsFromDb() {
+  try {
+    const res = await axios.get(`${API_BASE}/proposals`, { timeout: 4000 });
+    if (res.data?.success && Array.isArray(res.data?.data)) {
+      return res.data.data;
+    }
+  } catch (err) {
+    console.info('Using local proposals fallback:', err);
+  }
+  return MOCK_DB.proposals;
+}
+
+export async function createProposalInDb(payload: ProposalPayload) {
+  try {
+    const res = await axios.post(`${API_BASE}/proposals`, payload, { timeout: 5000 });
+    if (res.data?.success) {
+      return { success: true, data: res.data.data };
+    }
+  } catch (err: any) {
+    console.warn('Proposal DB sync fallback:', err.message);
+  }
+  const fallback = {
+    proposalId: `PROP-IND-${Date.now().toString().slice(-4)}`,
+    ...payload,
+    status: 'PENDING',
+    createdAt: new Date().toISOString()
+  };
+  return { success: true, data: fallback };
+}
+
+// ── 6. Prediction Telemetry API for Next-Day Model Predictions (RL, PINN, GNN) ──
+export async function logPredictionTelemetryToDb(telemetry: PredictionTelemetryPayload | PredictionTelemetryPayload[]) {
+  try {
+    const res = await axios.post(`${API_BASE}/telemetry`, telemetry, { timeout: 6000 });
+    return res.data;
+  } catch (err: any) {
+    console.warn('Prediction telemetry DB logging fallback:', err.message);
+    return { success: false, offline: true };
+  }
+}
+
+export async function getPredictionTelemetryFromDb(modelType?: string) {
+  try {
+    const url = modelType ? `${API_BASE}/telemetry?modelType=${encodeURIComponent(modelType)}` : `${API_BASE}/telemetry`;
+    const res = await axios.get(url, { timeout: 5000 });
+    if (res.data?.success && Array.isArray(res.data?.data)) {
+      return res.data.data;
+    }
+  } catch (err) {
+    console.info('Telemetry fetch fallback:', err);
+  }
+  return [];
 }

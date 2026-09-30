@@ -54,6 +54,14 @@ export default function LoginModal() {
 
   const handleQuickDemoDriver = () => {
     quickLogin('user_driver')
+    import('../services/apiService').then(({ syncDriverLoginToDb }) => {
+      syncDriverLoginToDb({
+        email: 'driver.indore@chargesense.ai',
+        name: 'Palash (EV Driver)',
+        vehicleModel: 'Tata Nexon EV Max (40.5 kWh)',
+        loginMethod: 'DEV_BYPASS'
+      });
+    });
     handleClose()
     navigate('/user/nearest')
   }
@@ -70,10 +78,18 @@ export default function LoginModal() {
       username.trim().toLowerCase() === MANAGER_USERNAME &&
       password === MANAGER_PASSWORD
     ) {
+      // Record manager login in MongoDB Atlas
+      import('../services/apiService').then(({ recordManagerLoginToDb }) => {
+        recordManagerLoginToDb({ username: MANAGER_USERNAME });
+      });
       quickLogin('manager_dodo')
       handleClose()
       navigate('/dashboard')
     } else {
+      // Record failed attempt in MongoDB
+      import('../services/apiService').then(({ recordManagerLoginToDb }) => {
+        recordManagerLoginToDb({ username: username.trim() || 'unknown' });
+      });
       setError('Invalid credentials. Access denied. Only authorized managers can log in.')
       setIsLoading(false)
     }

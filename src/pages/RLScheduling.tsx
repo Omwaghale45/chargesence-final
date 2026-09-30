@@ -56,6 +56,24 @@ export default function RLScheduling() {
     })
   }, [alpha, beta, gamma])
 
+  // Automatically sync 24h RL dynamic tariff telemetry to MongoDB Atlas for next-day model retraining
+  useState(() => {
+    import('../services/apiService').then(({ logPredictionTelemetryToDb }) => {
+      const records = schedule.map(s => ({
+        modelType: 'RL_DQN_TARIFF' as const,
+        dateStr: new Date().toISOString().split('T')[0],
+        hour: s.hour,
+        feederId: 'INDORE_SUBSTATION_RING_01',
+        baselineLoadKw: s.baseline_load_kw,
+        finalDynamicTariffInr: s.optimal_tariff_inr,
+        evLoadShiftedKw: s.shifted_load_kw - s.baseline_load_kw,
+        thermalCapacityKw: s.thermal_limit_kw,
+        gridStressIndex: s.stressPct
+      }));
+      logPredictionTelemetryToDb(records);
+    });
+  })
+
   const peakShavedKw = rlSummaryData.metrics?.total_evening_peak_shaved_kw || 925
   const avgSavingsPct = rlSummaryData.metrics?.average_user_savings_pct || 33.9
   const transformerGain = rlSummaryData.metrics?.transformer_health_improvement_pct || 19.5

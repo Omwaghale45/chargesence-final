@@ -135,6 +135,28 @@ Format it with professional markdown headings, bullet points, and tables.`
 
       proposals.unshift(newProp as any)
       logAuditEvent('MANAGER_PROPOSAL_SUBMITTED', `Station Manager ${user?.name} submitted expansion proposal for ${targetStn?.name}.`, 'SUCCESS')
+      
+      // Save directly to MongoDB Atlas
+      import('../services/apiService').then(({ createProposalInDb }) => {
+        createProposalInDb({
+          proposalId: newProp.id,
+          title: `Expansion: ${targetStn?.name}`,
+          pincodeId: pinObj.id,
+          substationNode: targetStn?.name || 'Indore Smart Grid Node',
+          targetArea: pinObj.area || 'Indore Urban',
+          proposedCapacityKw: requestedPorts * 50,
+          chargerCount: requestedPorts,
+          estimatedCostInr: requestedPorts * 450000,
+          estimatedRevenueInrPerMonth: 125000,
+          annualV2gRevenueInr: 32000,
+          paybackMonths: 14,
+          fiveYearProfitInr: 2800000,
+          status: 'PENDING',
+          proposerName: user?.name || 'Station Manager',
+          rationale: newProp.rationale
+        });
+      });
+
       setIsSubmitting(false)
       setSubmitSuccess(true)
       setTimeout(() => {

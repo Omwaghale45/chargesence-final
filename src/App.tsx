@@ -21,7 +21,6 @@ import BaselineComparison from './pages/BaselineComparison'
 import GridAnalytics from './pages/GridAnalytics'
 import ROIBenchmark from './pages/ROIBenchmark'
 import ApprovalWorkflow from './pages/ApprovalWorkflow'
-import CommunityScore from './pages/CommunityScore'
 import RLScheduling from './pages/RLScheduling'
 import SolarSynergy from './pages/SolarSynergy'
 import LoadSheddingAlerts from './pages/LoadSheddingAlerts'
@@ -376,7 +375,6 @@ export default function App() {
         label: 'ANALYTICS & TELEMETRY',
         items: [
           { name: 'Grid Feeder Health', href: '/grid', icon: Activity },
-          { name: 'Community Score', href: '/community', icon: Users },
           { name: 'Feeder Load Alerts', href: '/alerts', icon: AlertTriangle },
         ]
       },
@@ -600,7 +598,6 @@ export default function App() {
               <Route path="/proposals" element={<ProtectedManagerRoute><ProposalsList /></ProtectedManagerRoute>} />
               <Route path="/grid" element={<ProtectedManagerRoute><GridAnalytics /></ProtectedManagerRoute>} />
               <Route path="/roi" element={<ProtectedManagerRoute><ROIBenchmark /></ProtectedManagerRoute>} />
-              <Route path="/community" element={<ProtectedManagerRoute><CommunityScore /></ProtectedManagerRoute>} />
               <Route path="/alerts" element={<ProtectedManagerRoute><LoadSheddingAlerts /></ProtectedManagerRoute>} />
               <Route path="/approval" element={<ProtectedManagerRoute><ApprovalWorkflow /></ProtectedManagerRoute>} />
               <Route path="/baseline" element={<ProtectedManagerRoute><BaselineComparison /></ProtectedManagerRoute>} />

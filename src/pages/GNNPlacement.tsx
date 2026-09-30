@@ -35,6 +35,25 @@ export default function GNNPlacement() {
     evDensity: item.active_ev_density_count,
   }))
 
+  // Automatically sync GNN siting predictions to MongoDB Atlas
+  useState(() => {
+    import('../services/apiService').then(({ logPredictionTelemetryToDb }) => {
+      const records = gnnSitingData.map((node, index) => ({
+        modelType: 'GNN_SITING' as const,
+        dateStr: new Date().toISOString().split('T')[0],
+        hour: 12,
+        feederId: `SUBSTATION-NODE-${node.substation_id}`,
+        substationName: node.ward_name,
+        nodeRank: index + 1,
+        gnnSitingScore: node.gnn_siting_score,
+        degreeCentrality: node.solar_rooftop_potential_index,
+        thermalCapacityKw: node.safety_headroom_kw,
+        trafficDensityIndex: node.active_ev_density_count
+      }));
+      logPredictionTelemetryToDb(records);
+    });
+  })
+
   // Top 5 Radar comparison
   const radarData = [
     {

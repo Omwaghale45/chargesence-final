@@ -42,6 +42,18 @@ function ClerkUserSynchronizer({ children }: { children: React.ReactNode }) {
         localStorage.setItem('chargesense_auth_user', JSON.stringify(driverAccount));
         localStorage.setItem('chargesense_clerk_active', 'true');
         window.dispatchEvent(new CustomEvent('chargesense_auth_sync', { detail: driverAccount }));
+        
+        // Sync driver profile & login event directly to MongoDB Atlas
+        import('../services/apiService').then(({ syncDriverLoginToDb }) => {
+          syncDriverLoginToDb({
+            clerkId: clerkUser.id,
+            email: driverAccount.email,
+            name: driverAccount.name,
+            vehicleModel: driverAccount.vehicleModel,
+            loginMethod: 'CLERK'
+          });
+        });
+
         // Automatic redirection to EV Driver portal if on landing page or public root
         if (window.location.pathname === '/' || window.location.pathname === '/dashboard') {
           window.location.href = '/user/nearest';
