@@ -1,8 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import connectToDatabase from '../utils/db';
-import User from '../models/User';
+import connectToDatabase from '../_utils/db';
+import User from '../_models/User';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'chargesense-secret-jwt-key';
 

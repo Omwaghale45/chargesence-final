@@ -1,5 +1,5 @@
-import connectToDatabase from '../utils/db';
-import Booking from '../models/Booking';
+import connectToDatabase from '../_utils/db';
+import Booking from '../_models/Booking';
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*');

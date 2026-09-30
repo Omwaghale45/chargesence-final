@@ -1,6 +1,6 @@
-import connectToDatabase from '../utils/db';
-import DriverLogin from '../models/DriverLogin';
-import User from '../models/User';
+import connectToDatabase from '../_utils/db';
+import DriverLogin from '../_models/DriverLogin';
+import User from '../_models/User';
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*');

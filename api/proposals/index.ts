@@ -1,5 +1,5 @@
-import connectToDatabase from '../utils/db';
-import Proposal from '../models/Proposal';
+import connectToDatabase from '../_utils/db';
+import Proposal from '../_models/Proposal';
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*');

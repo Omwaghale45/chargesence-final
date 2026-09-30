@@ -1,5 +1,5 @@
-import connectToDatabase from '../utils/db';
-import ManagerLogin from '../models/ManagerLogin';
+import connectToDatabase from '../_utils/db';
+import ManagerLogin from '../_models/ManagerLogin';
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*');

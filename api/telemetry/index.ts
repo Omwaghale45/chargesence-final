@@ -1,5 +1,5 @@
-import connectToDatabase from '../utils/db';
-import PredictionTelemetry from '../models/PredictionTelemetry';
+import connectToDatabase from '../_utils/db';
+import PredictionTelemetry from '../_models/PredictionTelemetry';
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*');

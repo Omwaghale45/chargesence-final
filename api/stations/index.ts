@@ -1,5 +1,5 @@
-import connectToDatabase from '../utils/db';
-import Station from '../models/Station';
+import connectToDatabase from '../_utils/db';
+import Station from '../_models/Station';
 
 export default async function handler(req: any, res: any) {
   await connectToDatabase();
