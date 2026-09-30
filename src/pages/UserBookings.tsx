@@ -97,26 +97,87 @@ export default function UserBookings() {
     }
   ]
 
+  function normalizePass(b: any): BookingPass {
+    return {
+      id: b.id || b.bookingId || b._id || `BK-IND-${Math.floor(1000 + Math.random() * 9000)}`,
+      stationName: b.stationName || 'ChargeSense Hub',
+      operator: b.operator || 'MPPKVVCL EV Network',
+      area: b.area || 'Indore Urban',
+      pincode: b.pincode || '452001',
+      date: b.date || 'Today, 28 Aug 2026',
+      timeSlot: b.timeSlot || (b.startTime ? new Date(b.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '21:30 - 22:30'),
+      vehicleModel: b.vehicleModel || user?.vehicleModel || 'Tata Nexon EV Max (40.5 kWh)',
+      batterySizeKwh: Number(b.batterySizeKwh) || 40.5,
+      chargerSpeedKw: Number(b.chargerSpeedKw) || 50,
+      portType: b.portType || b.chargerType || 'CCS-2 (DC Fast)',
+      chargeRequirementPct: Number(b.chargeRequirementPct) || 60,
+      estimatedCost: Number(b.estimatedCost || b.totalPrice) || 350,
+      energyKwh: Number(b.energyKwh) || 28,
+      status: b.status || 'CONFIRMED',
+      otp: b.otp || `${Math.floor(1000 + Math.random() * 9000)}`,
+      isOffPeak: Boolean(b.isOffPeak)
+    }
+  }
+
   const [bookings, setBookings] = useState<BookingPass[]>([])
   const [selectedPass, setSelectedPass] = useState<BookingPass | null>(null)
 
-  // Load bookings: merge MongoDB (via localStorage cache) with seed fallback
-  useEffect(() => {
+  // Load bookings: fetch from MongoDB Atlas & merge with localStorage and seed items
+  const loadAllBookings = async () => {
     setIsLoadingBookings(true)
     try {
       const localRaw = localStorage.getItem('chargesense_user_bookings')
-      const localBookings: BookingPass[] = localRaw ? JSON.parse(localRaw) : []
-      const merged = [
-        ...localBookings,
-        ...SEED_BOOKINGS.filter(s => !localBookings.find((l: any) => l.id === s.id || l.bookingId === s.id))
-      ]
-      setBookings(merged)
-      setSelectedPass(merged[0] || null)
+      const localBookings: any[] = localRaw ? JSON.parse(localRaw) : []
+      
+      // Async fetch from MongoDB Atlas API
+      let remoteBookings: any[] = []
+      try {
+        const { getBookings } = await import('../services/apiService')
+        remoteBookings = await getBookings(user?.id)
+      } catch (err) {
+        console.info('Using local bookings cache:', err)
+      }
+
+      const combinedRaw = [...remoteBookings, ...localBookings]
+      const normalizedRemote = combinedRaw.map(normalizePass)
+
+      // Deduplicate by ID
+      const seenIds = new Set<string>()
+      const uniqueBookings: BookingPass[] = []
+      for (const b of normalizedRemote) {
+        if (!seenIds.has(b.id)) {
+          seenIds.add(b.id)
+          uniqueBookings.push(b)
+        }
+      }
+
+      // Merge seed items if not already present
+      for (const s of SEED_BOOKINGS) {
+        if (!seenIds.has(s.id)) {
+          seenIds.add(s.id)
+          uniqueBookings.push(s)
+        }
+      }
+
+      setBookings(uniqueBookings)
+      setSelectedPass(uniqueBookings[0] || null)
     } catch (e) {
       setBookings(SEED_BOOKINGS)
       setSelectedPass(SEED_BOOKINGS[0])
     } finally {
       setIsLoadingBookings(false)
+    }
+  }
+
+  useEffect(() => {
+    loadAllBookings()
+
+    const handleNewBooking = () => {
+      loadAllBookings()
+    }
+    window.addEventListener('chargesense_booking_created', handleNewBooking)
+    return () => {
+      window.removeEventListener('chargesense_booking_created', handleNewBooking)
     }
   }, [user?.id])
 

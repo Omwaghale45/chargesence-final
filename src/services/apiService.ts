@@ -4,17 +4,30 @@ import { MOCK_DB } from '../data/mock-db';
 const API_BASE = (typeof window !== 'undefined' && window.location.origin) ? `${window.location.origin}/api` : '/api';
 
 export interface BookingPayload {
+  id?: string;
+  bookingId?: string;
   userId: string;
   stationId: string;
   stationName: string;
-  chargerType: string;
-  startTime: string | Date;
-  endTime: string | Date;
+  operator?: string;
+  area?: string;
+  pincode?: string;
+  chargerType?: string;
+  portType?: string;
+  startTime?: string | Date;
+  endTime?: string | Date;
+  timeSlot?: string;
+  date?: string;
   totalPrice: number;
+  estimatedCost?: number;
   energyKwh: number;
   vehicleModel?: string;
+  batterySizeKwh?: number;
+  chargerSpeedKw?: number;
+  chargeRequirementPct?: number;
   otp?: string;
   isOffPeak?: boolean;
+  status?: string;
 }
 
 export interface DriverSyncPayload {
@@ -119,31 +132,48 @@ export async function getBookings(userId?: string) {
 }
 
 export async function createBooking(payload: BookingPayload) {
+  const normalizedBooking = {
+    _id: `BK-MONGO-${Date.now().toString().slice(-4)}`,
+    id: payload.bookingId || payload.id || `BK-IND-${Math.floor(1000 + Math.random() * 9000)}`,
+    bookingId: payload.bookingId || payload.id || `BK-IND-${Math.floor(1000 + Math.random() * 9000)}`,
+    ...payload,
+    portType: payload.portType || payload.chargerType || 'CCS-2',
+    chargerType: payload.chargerType || payload.portType || 'CCS-2',
+    estimatedCost: payload.estimatedCost || payload.totalPrice,
+    totalPrice: payload.totalPrice || payload.estimatedCost || 0,
+    timeSlot: payload.timeSlot || '21:30 - 22:30',
+    date: payload.date || 'Today, 28 Aug 2026',
+    status: payload.status || 'CONFIRMED',
+    createdAt: new Date().toISOString()
+  };
+
   try {
-    const res = await axios.post(`${API_BASE}/bookings`, payload, { timeout: 5000 });
+    const res = await axios.post(`${API_BASE}/bookings`, normalizedBooking, { timeout: 5000 });
     if (res.data) {
-      saveToLocalBookings(res.data);
-      return { success: true, data: res.data };
+      const serverBooking = {
+        ...normalizedBooking,
+        ...res.data,
+        id: res.data.bookingId || res.data.id || normalizedBooking.id
+      };
+      saveToLocalBookings(serverBooking);
+      return { success: true, data: serverBooking };
     }
   } catch (err: any) {
     console.warn('API sync fallback to local storage:', err.message);
   }
 
-  const fallbackBooking = {
-    _id: `BK-MONGO-${Date.now().toString().slice(-4)}`,
-    id: `BK-IND-${Math.floor(1000 + Math.random() * 9000)}`,
-    ...payload,
-    status: 'CONFIRMED',
-    createdAt: new Date().toISOString()
-  };
-  saveToLocalBookings(fallbackBooking);
-  return { success: true, data: fallbackBooking };
+  saveToLocalBookings(normalizedBooking);
+  return { success: true, data: normalizedBooking };
 }
 
 function saveToLocalBookings(booking: any) {
   try {
     const existing = JSON.parse(localStorage.getItem('chargesense_user_bookings') || '[]');
-    localStorage.setItem('chargesense_user_bookings', JSON.stringify([booking, ...existing]));
+    const filtered = existing.filter((b: any) => (b.id !== booking.id && b._id !== booking._id && b.bookingId !== booking.id));
+    localStorage.setItem('chargesense_user_bookings', JSON.stringify([booking, ...filtered]));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('chargesense_booking_created', { detail: booking }));
+    }
   } catch (e) {
     console.error(e);
   }

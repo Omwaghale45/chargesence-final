@@ -179,19 +179,33 @@ export default function SlotBooking() {
       mongoBookingRef: `MDB_COLL_BK_${bookingId}`
     }
 
-    // Persist to MongoDB via Vercel Serverless Function
+    // Persist to MongoDB via Vercel Serverless Function & Local Storage
+    const timeSlotStr = bookedSlots.length > 0 ? `${bookedSlots.map(s => `${s.split('-')[1]}:00`).join(', ')}` : '21:30 - 22:30'
     createBooking({
+      id: bookingId,
+      bookingId,
       userId: user?.id || 'usr_driver_01',
       stationId: selectedStation.id,
       stationName: selectedStation.name,
+      operator: selectedStation.operator,
+      area: pinObj?.area || 'Indore Urban',
+      pincode: pinObj?.pincode || '452001',
       chargerType: selectedVehicle.port,
+      portType: selectedVehicle.port,
       startTime: new Date().toISOString(),
       endTime: new Date(Date.now() + 3600000).toISOString(),
+      timeSlot: timeSlotStr,
+      date: 'Today, 28 Aug 2026',
       totalPrice: grandTotalInr,
+      estimatedCost: grandTotalInr,
       energyKwh: energyRequiredKwh,
       vehicleModel: selectedVehicle.name,
+      batterySizeKwh: batterySize,
+      chargerSpeedKw: chargerPower,
+      chargeRequirementPct: chargeAmount,
       otp,
-      isOffPeak
+      isOffPeak,
+      status: 'CONFIRMED'
     })
 
     setActiveReceiptData(receipt)
