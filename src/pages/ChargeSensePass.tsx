@@ -3,7 +3,7 @@ import {
   CreditCard, Zap, ShieldCheck, QrCode, ArrowRight, CheckCircle2, 
   Sparkles, IndianRupee, MapPin, Radio, Mail, Truck, ChevronDown, 
   ChevronUp, Lock, BatteryCharging, Clock, Award, WifiOff, Smartphone,
-  Layers, Check, HelpCircle, ExternalLink, ArrowDown
+  Layers, Check, HelpCircle, ExternalLink, ArrowDown, X
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
@@ -708,7 +708,7 @@ export function ChargeSensePass() {
               onClick={() => { setOrderModalOpen(false); setOrderSuccess(false) }}
               className="absolute top-5 right-5 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900"
             >
-              ✕
+              <X className="w-4 h-4" />
             </button>
 
             {orderSuccess ? (

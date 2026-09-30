@@ -24,7 +24,6 @@ import ApprovalWorkflow from './pages/ApprovalWorkflow'
 import CommunityScore from './pages/CommunityScore'
 import RLScheduling from './pages/RLScheduling'
 import SolarSynergy from './pages/SolarSynergy'
-import V2GDegradation from './pages/V2GDegradation'
 import LoadSheddingAlerts from './pages/LoadSheddingAlerts'
 import SlotBooking from './pages/SlotBooking'
 import GNNPlacement from './pages/GNNPlacement'
@@ -53,21 +52,68 @@ import { AboutChargeSense } from './pages/AboutChargeSense'
 
 import { useAuth } from './context/AuthContext'
 
+// ── Auth Guard: Driver/User routes ───────────────────────────────────────────
+function ProtectedDriverRoute({ children }: { children: React.ReactNode }) {
+  const { user, openLoginModal } = useAuth()
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-white">
+        <div className="text-center space-y-4 p-8 max-w-sm">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center">
+            <ZapIcon className="text-emerald-600" size={26} />
+          </div>
+          <h2 className="text-lg font-bold text-slate-900">EV Driver Sign In Required</h2>
+          <p className="text-sm text-slate-500">Please authenticate with Clerk to access EV charging services, bookings, and passes.</p>
+          <button
+            onClick={() => openLoginModal('driver_clerk')}
+            className="w-full px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm transition-all shadow-md shadow-emerald-500/20 cursor-pointer"
+          >
+            Sign In with Clerk
+          </button>
+        </div>
+        <LoginModal />
+      </div>
+    )
+  }
+  if (user.role === 'station_manager') {
+    return <Navigate to="/dashboard" replace />
+  }
+  return <>{children}</>
+}
+
+// ── Auth Guard: Manager routes ────────────────────────────────────────────────
+function ProtectedManagerRoute({ children }: { children: React.ReactNode }) {
+  const { user, openLoginModal } = useAuth()
+
+  if (!user || user.role !== 'station_manager') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-white">
+        <div className="text-center space-y-4 p-8 max-w-sm">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-purple-50 border border-purple-200 flex items-center justify-center">
+            <Building2 className="text-purple-600" size={26} />
+          </div>
+          <h2 className="text-lg font-bold text-slate-900">Manager Access Required</h2>
+          <p className="text-sm text-slate-500">Restricted MPPKVVCL SCADA operations hub. Please enter your manager credentials.</p>
+          <button
+            onClick={() => openLoginModal('manager_login')}
+            className="w-full px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-sm transition-all shadow-md shadow-purple-500/20 cursor-pointer"
+          >
+            Manager Login
+          </button>
+        </div>
+        <LoginModal />
+      </div>
+    )
+  }
+  return <>{children}</>
+}
+
 // Two-Tier Public Navigation
 function PublicLayout({ children }: { children: React.ReactNode }) {
-  const { user, logout, openLoginModal, quickLogin } = useAuth()
+  const { user, logout, openLoginModal } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-
-  const quickEnter = (targetRole: 'user' | 'station_manager') => {
-    if (targetRole === 'user') {
-      quickLogin('user_driver')
-      navigate('/user/nearest')
-    } else {
-      quickLogin('manager_vijay')
-      navigate('/dashboard')
-    }
-  }
 
   const navLinks = [
     { label: 'EV News', href: '/news', icon: Newspaper },
@@ -76,7 +122,6 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
     { label: 'EV Guides', href: '/guides', icon: BookOpen },
     { label: 'Ecopass Card', href: '/pass', icon: CreditCard },
     { label: 'Web Stories', href: '/stories', icon: Sparkles },
-    { label: 'AI Models & Research', href: '/models', icon: Brain },
   ]
 
   return (
@@ -130,7 +175,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
                       : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
                   }`}
                 >
-                  <span>{user.role === 'station_manager' ? '⚡ Manager Hub' : '🚗 Driver Portal'}</span>
+                  <span>{user.role === 'station_manager' ? 'Manager Hub' : 'Driver Portal'}</span>
                   <ArrowRight className="w-3 h-3" />
                 </Link>
                 <button
@@ -212,10 +257,9 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
             </div>
             <div className="space-y-2">
               <div className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">Portals</div>
-              <button onClick={() => quickEnter('user')} className="block text-xs text-slate-500 hover:text-emerald-600 transition-colors text-left">EV Driver Portal</button>
+              <button onClick={() => openLoginModal()} className="block text-xs text-slate-500 hover:text-emerald-600 transition-colors text-left">EV Driver Portal</button>
               <Link to="/partner" className="block text-xs text-slate-500 hover:text-emerald-600 transition-colors">Become a Partner</Link>
               <Link to="/about" className="block text-xs text-slate-500 hover:text-emerald-600 transition-colors">About ChargeSense</Link>
-              <Link to="/models" className="block text-xs text-emerald-600 font-bold hover:text-emerald-700 transition-colors">⚡ AI Models & Weights</Link>
             </div>
           </div>
           <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-400">
@@ -290,9 +334,14 @@ export default function App() {
     )
   }
 
-  // Guard: If unauthenticated, redirect to landing page to select a role
+  // Guard: If unauthenticated, show login wall (modal pops automatically)
   if (!user) {
-    return <Navigate to="/" replace />
+    return (
+      <>
+        <Navigate to="/" replace />
+        <LoginModal />
+      </>
+    )
   }
 
   // Define Sections dynamically strictly based on active user role
@@ -306,7 +355,6 @@ export default function App() {
             { name: 'Book Charging Slot', href: '/booking', icon: Calendar },
             { name: 'Ecopass Smart Card', href: '/user/pass', icon: CreditCard },
             { name: 'My Passes & Tax Invoices', href: '/user/bookings', icon: ZapIcon },
-            { name: 'Planner', href: '/route-planner', icon: Navigation },
             { name: 'EV Accessories', href: '/accessories', icon: ShoppingBag },
           ]
         }
@@ -318,7 +366,6 @@ export default function App() {
         label: 'STATION OPERATIONS',
         items: [
           { name: 'Hub Dashboard', href: '/dashboard', icon: LayoutDashboard },
-          { name: 'Ecocharger Business & ROI', href: '/partner', icon: Building2 },
           { name: '24h Feeder Forecast', href: '/forecast', icon: LineChart },
           { name: 'Plan Expansion', href: '/plan', icon: Zap },
           { name: 'My Stations Map', href: '/map', icon: MapIcon },
@@ -329,7 +376,6 @@ export default function App() {
         label: 'ANALYTICS & TELEMETRY',
         items: [
           { name: 'Grid Feeder Health', href: '/grid', icon: Activity },
-          { name: 'Station ROI Benchmark', href: '/roi', icon: IndianRupee },
           { name: 'Community Score', href: '/community', icon: Users },
           { name: 'Feeder Load Alerts', href: '/alerts', icon: AlertTriangle },
         ]
@@ -339,7 +385,6 @@ export default function App() {
         items: [
           { name: 'RL Scheduling', href: '/rl', icon: Brain },
           { name: 'Solar Synergy', href: '/solar', icon: Sun },
-          { name: 'V2G Degradation', href: '/v2g', icon: Battery },
           { name: 'GNN Placement', href: '/gnn', icon: Network },
           { name: 'PINN Forecast', href: '/pinn', icon: FlaskConical },
         ]
@@ -538,36 +583,35 @@ export default function App() {
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 relative z-10">
           <div className="max-w-7xl mx-auto">
             <Routes>
-              {/* EV Driver Routes */}
-              <Route path="/user/nearest" element={role === 'user' ? <UserNearestStations /> : <Navigate to="/dashboard" replace />} />
-              <Route path="/booking" element={<SlotBooking />} />
-              <Route path="/user/pass" element={role === 'user' ? <UserEcoPassCard /> : <Navigate to="/dashboard" replace />} />
-              <Route path="/user/bookings" element={role === 'user' ? <UserBookings /> : <Navigate to="/dashboard" replace />} />
-              <Route path="/route-planner" element={role === 'user' ? <EVJourneyPlanner /> : <Navigate to="/dashboard" replace />} />
-              <Route path="/accessories" element={role === 'user' ? <EVAccessories /> : <Navigate to="/dashboard" replace />} />
-              <Route path="/map" element={role === 'user' ? <UserNearestStations /> : <MapViewer />} />
+              {/* EV Driver Routes — require Clerk sign-in */}
+              <Route path="/user/nearest" element={<ProtectedDriverRoute><UserNearestStations /></ProtectedDriverRoute>} />
+              <Route path="/booking" element={<ProtectedDriverRoute><SlotBooking /></ProtectedDriverRoute>} />
+              <Route path="/user/pass" element={<ProtectedDriverRoute><UserEcoPassCard /></ProtectedDriverRoute>} />
+              <Route path="/user/bookings" element={<ProtectedDriverRoute><UserBookings /></ProtectedDriverRoute>} />
+              <Route path="/route-planner" element={<ProtectedDriverRoute><EVJourneyPlanner /></ProtectedDriverRoute>} />
+              <Route path="/accessories" element={<ProtectedDriverRoute><EVAccessories /></ProtectedDriverRoute>} />
+              <Route path="/map" element={role === 'user' ? <ProtectedDriverRoute><UserNearestStations /></ProtectedDriverRoute> : <ProtectedManagerRoute><MapViewer /></ProtectedManagerRoute>} />
 
-              {/* Station Manager Routes */}
-              <Route path="/dashboard" element={role === 'station_manager' ? <Dashboard /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/forecast" element={role === 'station_manager' ? <Forecast /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/partner" element={role === 'station_manager' ? <ManagerEcochargerROI /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/plan" element={role === 'station_manager' ? <PlanGenerator /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/proposals" element={role === 'station_manager' ? <ProposalsList /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/grid" element={role === 'station_manager' ? <GridAnalytics /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/roi" element={role === 'station_manager' ? <ROIBenchmark /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/community" element={role === 'station_manager' ? <CommunityScore /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/alerts" element={role === 'station_manager' ? <LoadSheddingAlerts /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/approval" element={role === 'station_manager' ? <ApprovalWorkflow /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/baseline" element={role === 'station_manager' ? <BaselineComparison /> : <Navigate to="/user/nearest" replace />} />
+              {/* Station Manager Routes — require manager credentials */}
+              <Route path="/dashboard" element={<ProtectedManagerRoute><Dashboard /></ProtectedManagerRoute>} />
+              <Route path="/forecast" element={<ProtectedManagerRoute><Forecast /></ProtectedManagerRoute>} />
+              <Route path="/partner" element={<ProtectedManagerRoute><ManagerEcochargerROI /></ProtectedManagerRoute>} />
+              <Route path="/plan" element={<ProtectedManagerRoute><PlanGenerator /></ProtectedManagerRoute>} />
+              <Route path="/proposals" element={<ProtectedManagerRoute><ProposalsList /></ProtectedManagerRoute>} />
+              <Route path="/grid" element={<ProtectedManagerRoute><GridAnalytics /></ProtectedManagerRoute>} />
+              <Route path="/roi" element={<ProtectedManagerRoute><ROIBenchmark /></ProtectedManagerRoute>} />
+              <Route path="/community" element={<ProtectedManagerRoute><CommunityScore /></ProtectedManagerRoute>} />
+              <Route path="/alerts" element={<ProtectedManagerRoute><LoadSheddingAlerts /></ProtectedManagerRoute>} />
+              <Route path="/approval" element={<ProtectedManagerRoute><ApprovalWorkflow /></ProtectedManagerRoute>} />
+              <Route path="/baseline" element={<ProtectedManagerRoute><BaselineComparison /></ProtectedManagerRoute>} />
 
-              {/* Research Models & AI Hub */}
+              {/* Research Models — manager only */}
               <Route path="/models" element={<AIModelsHub />} />
               <Route path="/ai-lab" element={<AIModelsHub />} />
-              <Route path="/rl" element={role === 'station_manager' ? <RLScheduling /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/solar" element={role === 'station_manager' ? <SolarSynergy /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/v2g" element={role === 'station_manager' ? <V2GDegradation /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/gnn" element={role === 'station_manager' ? <GNNPlacement /> : <Navigate to="/user/nearest" replace />} />
-              <Route path="/pinn" element={role === 'station_manager' ? <PINNForecast /> : <Navigate to="/user/nearest" replace />} />
+              <Route path="/rl" element={<ProtectedManagerRoute><RLScheduling /></ProtectedManagerRoute>} />
+              <Route path="/solar" element={<ProtectedManagerRoute><SolarSynergy /></ProtectedManagerRoute>} />
+              <Route path="/gnn" element={<ProtectedManagerRoute><GNNPlacement /></ProtectedManagerRoute>} />
+              <Route path="/pinn" element={<ProtectedManagerRoute><PINNForecast /></ProtectedManagerRoute>} />
 
               {/* Fallback Dynamic Redirection */}
               <Route path="*" element={<Navigate to={role === 'user' ? '/user/nearest' : '/dashboard'} replace />} />

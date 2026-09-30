@@ -486,7 +486,7 @@ export function EVKnowledgeCenter() {
               onClick={() => setActiveGuide(null)}
               className="absolute top-6 right-6 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900"
             >
-              ✕
+              <X className="w-4 h-4" />
             </button>
 
             <div className="space-y-3">

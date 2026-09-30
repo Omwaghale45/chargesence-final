@@ -257,7 +257,7 @@ Format it with professional markdown headings, bullet points, and tables.`
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl border border-emerald-200 transition-all shadow-sm"
               >
                 <Sparkles size={13} className="text-emerald-600" />
-                {explainingId === p.id ? 'Hide AI Rationale' : '✨ AI Explain'}
+                {explainingId === p.id ? 'Hide AI Rationale' : 'AI Explain'}
               </button>
               
               <button 

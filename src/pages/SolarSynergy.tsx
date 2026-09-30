@@ -1,66 +1,102 @@
+import { useState, useMemo } from 'react'
 import { motion } from 'framer-motion'
 import { MOCK_DB } from '../data/mock-db'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Legend } from 'recharts'
-import { Sun, Leaf, Zap, Building } from 'lucide-react'
-
-function computeSolarIndex(pincode: any) {
-  const solarIrradiance = 4.8 + Math.random() * 1.6 // kWh/m²/day for Indore (Malwa Plateau)
-  const rooftopPotential = 30 + pincode.population / 10000 * 15 + Math.random() * 20
-  const evDemandOverlap = pincode.evAdoptionIndex * 80 + 10
-  const gridDependencyReduction = Math.min(solarIrradiance / 6 * 100, 100)
-  const score = Math.round(0.35 * Math.min(solarIrradiance / 6 * 100, 100) + 0.25 * Math.min(rooftopPotential, 100) + 0.25 * evDemandOverlap + 0.15 * gridDependencyReduction)
-  return { score, solarIrradiance: +solarIrradiance.toFixed(2), rooftopPotential: Math.round(rooftopPotential), evDemandOverlap: Math.round(evDemandOverlap), gridReduction: Math.round(gridDependencyReduction) }
-}
+import solarSynergyData from '../data/solar_synergy_training_summary.json'
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  Cell, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Legend
+} from 'recharts'
+import { Sun, Leaf, Zap, Building2, Sliders, ArrowRight, ShieldCheck, CheckCircle2, TrendingUp, Sparkles } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 
 export default function SolarSynergy() {
-  const { pincodes } = MOCK_DB
-  const zones = pincodes.map(p => {
-    const solar = computeSolarIndex(p)
-    return { ...p, ...solar, recommended: solar.score >= 70 }
-  }).sort((a, b) => b.score - a.score)
+  const { role, managedStations } = useAuth()
+  const isManager = role === 'station_manager'
 
-  const solarFirstCount = zones.filter(z => z.recommended).length
-  const avgIrradiance = (zones.reduce((s, z) => s + z.solarIrradiance, 0) / zones.length).toFixed(2)
-  const avgScore = Math.round(zones.reduce((s, z) => s + z.score, 0) / zones.length)
+  // Dynamic weight sliders for AHP multi-criteria sensitivity
+  const [wGhi, setWGhi] = useState<number>(35)
+  const [wRooftop, setWRooftop] = useState<number>(25)
+  const [wOverlap, setWOverlap] = useState<number>(25)
+  const [wGrid, setWGrid] = useState<number>(15)
 
-  const barData = zones.slice(0, 12).map(z => ({ name: z.area.substring(0, 12), score: z.score, fill: z.recommended ? '#f59e0b' : '#6b7280' }))
+  // Recalculate SSI based on slider weights & real trained dataset
+  const computedZones = useMemo(() => {
+    const totalW = wGhi + wRooftop + wOverlap + wGrid
+    if (totalW === 0) return []
 
-  const radarData = zones.slice(0, 5).map(z => ({
-    zone: z.area.substring(0, 10),
-    Solar: Math.round(z.solarIrradiance / 6 * 100),
-    Rooftop: z.rooftopPotential,
-    EVDemand: z.evDemandOverlap,
-    GridSaving: z.gridReduction,
+    return solarSynergyData.leaderboard.map(z => {
+      const ghiScore = Math.min(100, (z.daily_ghi_kwh / 6.0) * 100)
+      const ssi = Math.round(
+        ((wGhi * ghiScore) +
+         (wRooftop * z.rooftop_potential_score) +
+         (wOverlap * z.ev_demand_overlap_score) +
+         (wGrid * z.grid_dependency_reduction_pct)) / totalW * 10
+      ) / 10
+
+      const isSolarFirst = ssi >= 75
+
+      return {
+        ...z,
+        computedSSI: ssi,
+        isSolarFirst,
+        ghiScore: Math.round(ghiScore)
+      }
+    }).sort((a, b) => b.computedSSI - a.computedSSI)
+  }, [wGhi, wRooftop, wOverlap, wGrid])
+
+  const solarFirstCount = computedZones.filter(z => z.isSolarFirst).length
+  const avgIrradiance = (solarSynergyData.leaderboard.reduce((s, z) => s + z.daily_ghi_kwh, 0) / solarSynergyData.leaderboard.length).toFixed(2)
+  const avgScore = computedZones.length ? Math.round(computedZones.reduce((s, z) => s + z.computedSSI, 0) / computedZones.length) : 0
+
+  const barData = computedZones.map(z => ({
+    name: z.area_name.split('/')[0].trim(),
+    score: z.computedSSI,
+    pincode: z.pincode,
+    isSolarFirst: z.isSolarFirst
+  }))
+
+  const radarData = computedZones.slice(0, 5).map(z => ({
+    zone: z.area_name.split('/')[0].trim().substring(0, 10),
+    Solar: z.ghiScore,
+    Rooftop: z.rooftop_potential_score,
+    EVDemand: z.ev_demand_overlap_score,
+    GridSaving: z.grid_dependency_reduction_pct,
   }))
 
   const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } }
-  const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } }
+  const item = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0 } }
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
-      <motion.div variants={item}>
-        <div className="flex items-center gap-2 mb-1">
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-            Malwa Plateau Solar Integration
-          </span>
-          <span className="text-xs text-slate-500 font-medium">Madhya Pradesh Renewable Energy Policy 2024</span>
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 bg-white text-slate-900 pb-16">
+      
+      {/* Header Banner */}
+      <motion.div variants={item} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
+              <Sun size={12} className="text-amber-600" /> Malwa Solar Synergy Optimizer v2.4
+            </span>
+            <span className="text-xs text-slate-500 font-medium">MPPKVVCL &amp; Indore Smart City</span>
+          </div>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Solar Synergy Index &amp; Feeder Co-Optimization</h1>
+          <p className="text-slate-600 mt-1 text-sm">AHP multi-criteria spatial model ranking municipal zones for solar rooftop generation and EV charging load co-location.</p>
         </div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Solar Synergy Index</h1>
-        <p className="text-slate-600 mt-1 text-sm">Evaluating rooftop PV potential, solar irradiance, and EV charging load synergy across Indore municipal zones.</p>
+
+        {isManager && (
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-700 text-xs font-bold shrink-0">
+            <Building2 size={14} />
+            <span>Manager Feeder View Active</span>
+          </div>
+        )}
       </motion.div>
 
-      <motion.div variants={item} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-        <p className="text-xs text-slate-600 font-mono bg-slate-50 p-2.5 rounded-lg border border-slate-200">
-          SSI Formula: 0.35 × Solar_Irradiance + 0.25 × Rooftop_Potential + 0.25 × EV_Demand_Overlap + 0.15 × Grid_Dependency_Reduction
-        </p>
-      </motion.div>
-
+      {/* Model KPI Stats */}
       <motion.div variants={container} className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: 'Avg Solar Irradiance', value: `${avgIrradiance} kWh/m²`, icon: Sun, color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200' },
           { label: 'Avg Synergy Score', value: avgScore, icon: Leaf, color: 'text-emerald-700', bg: 'bg-emerald-50 border-emerald-200' },
-          { label: 'Solar-First Sites', value: solarFirstCount, icon: Zap, color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200' },
-          { label: 'Zones Analyzed', value: zones.length, icon: Building, color: 'text-purple-700', bg: 'bg-purple-50 border-purple-200' },
+          { label: 'Solar-First Sites', value: `${solarFirstCount} / ${computedZones.length}`, icon: Zap, color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200' },
+          { label: 'Annual CO₂ Abated', value: `${solarSynergyData.annual_co2_abatement_tons} Tons`, icon: Sparkles, color: 'text-purple-700', bg: 'bg-purple-50 border-purple-200' },
         ].map(m => (
           <motion.div key={m.label} variants={item} className={`bg-white rounded-2xl p-5 border ${m.bg} shadow-sm`}>
             <div className="flex items-center gap-3 mb-2">
@@ -72,83 +108,188 @@ export default function SolarSynergy() {
         ))}
       </motion.div>
 
+      {/* Interactive AHP Sensitivity Sliders */}
+      <motion.div variants={item} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2">
+            <Sliders size={16} className="text-emerald-600" />
+            <h3 className="text-sm font-bold text-slate-900">AHP Model Multi-Criteria Weights Tuning</h3>
+          </div>
+          <button
+            onClick={() => { setWGhi(35); setWRooftop(25); setWOverlap(25); setWGrid(15); }}
+            className="text-xs text-emerald-600 hover:text-emerald-800 font-bold transition-colors cursor-pointer"
+          >
+            Reset Default Weights
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="space-y-2">
+            <div className="flex justify-between text-xs font-bold">
+              <span className="text-slate-600">Solar Irradiance (GHI)</span>
+              <span className="text-amber-600">{wGhi}%</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="60"
+              value={wGhi}
+              onChange={e => setWGhi(Number(e.target.value))}
+              className="w-full accent-amber-500 cursor-pointer"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex justify-between text-xs font-bold">
+              <span className="text-slate-600">Rooftop Area Potential</span>
+              <span className="text-emerald-600">{wRooftop}%</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="60"
+              value={wRooftop}
+              onChange={e => setWRooftop(Number(e.target.value))}
+              className="w-full accent-emerald-500 cursor-pointer"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex justify-between text-xs font-bold">
+              <span className="text-slate-600">EV Demand Overlap</span>
+              <span className="text-blue-600">{wOverlap}%</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="60"
+              value={wOverlap}
+              onChange={e => setWOverlap(Number(e.target.value))}
+              className="w-full accent-blue-500 cursor-pointer"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex justify-between text-xs font-bold">
+              <span className="text-slate-600">Grid Dependency Cut</span>
+              <span className="text-purple-600">{wGrid}%</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="60"
+              value={wGrid}
+              onChange={e => setWGrid(Number(e.target.value))}
+              className="w-full accent-purple-500 cursor-pointer"
+            />
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Visual Analytics */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Ranked Bar Chart */}
         <motion.div variants={item} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="font-bold text-slate-900 text-base">Solar Synergy Scores by Zone</h2>
-              <p className="text-xs text-slate-500">Ranked by overall solar + EV synergy index</p>
+              <h2 className="font-bold text-slate-900 text-base">Solar Synergy Index by Zone</h2>
+              <p className="text-xs text-slate-500">Live computed score across Indore municipal feeders</p>
             </div>
             <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
-              Threshold: ≥70
+              Solar-First Threshold: ≥75
             </span>
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={barData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="name" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} angle={-25} textAnchor="end" height={50} />
-                <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.75rem', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
+                <XAxis dataKey="name" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} angle={-20} textAnchor="end" height={45} />
+                <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} domain={[0, 100]} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.75rem' }} />
                 <Bar dataKey="score" radius={[6, 6, 0, 0]}>
-                  {barData.map((e, i) => <Cell key={i} fill={e.score >= 70 ? '#f59e0b' : '#94a3b8'} />)}
+                  {barData.map((e, i) => (
+                    <Cell key={i} fill={e.isSolarFirst ? '#f59e0b' : '#94a3b8'} />
+                  ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
         </motion.div>
 
+        {/* Multi-Dimensional Radar */}
         <motion.div variants={item} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="font-bold text-slate-900 text-base">Top 5 Zones — Multi-Factor Radar</h2>
-              <p className="text-xs text-slate-500">Cross-factor balance across solar, rooftop & demand</p>
+              <h2 className="font-bold text-slate-900 text-base">Top 5 Zones Multi-Dimensional Radar</h2>
+              <p className="text-xs text-slate-500">Solar vs Rooftop vs EV Overlap vs Grid Cut</p>
             </div>
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={radarData}>
                 <PolarGrid stroke="#e2e8f0" />
-                <PolarAngleAxis dataKey="zone" stroke="#64748b" fontSize={11} />
-                <PolarRadiusAxis stroke="#cbd5e1" fontSize={10} />
-                <Radar name="Solar Irradiance" dataKey="Solar" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.25} />
-                <Radar name="Rooftop Potential" dataKey="Rooftop" stroke="#10b981" fill="#10b981" fillOpacity={0.15} />
-                <Radar name="EV Demand Overlap" dataKey="EVDemand" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.15} />
-                <Legend wrapperStyle={{ fontSize: 11, paddingTop: '10px' }} />
+                <PolarAngleAxis dataKey="zone" tick={{ fill: '#475569', fontSize: 10 }} />
+                <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#94a3b8', fontSize: 9 }} />
+                <Radar name="Solar GHI" dataKey="Solar" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.25} />
+                <Radar name="Rooftop" dataKey="Rooftop" stroke="#10b981" fill="#10b981" fillOpacity={0.25} />
+                <Radar name="EV Overlap" dataKey="EVDemand" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.25} />
+                <Radar name="Grid Saving" dataKey="GridSaving" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.25} />
+                <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.75rem' }} />
               </RadarChart>
             </ResponsiveContainer>
           </div>
         </motion.div>
       </div>
 
-      <motion.div variants={item} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-        <h2 className="font-bold text-slate-900 text-base mb-1">Solar-First Recommended Sites & Priority Zones</h2>
-        <p className="text-xs text-slate-500 mb-4">Prioritized sites for direct PV canopy charging deployment under Indore Smart City Mission</p>
-        <div className="overflow-x-auto max-h-72 border border-slate-200 rounded-xl">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-slate-50 border-b border-slate-200">
-              <tr className="text-left">
-                <th className="py-2.5 px-4 text-xs font-bold text-slate-600 uppercase">Indore Feeder Zone</th>
-                <th className="py-2.5 px-4 text-xs font-bold text-slate-600 uppercase">Irradiance</th>
-                <th className="py-2.5 px-4 text-xs font-bold text-slate-600 uppercase">Rooftop Potential</th>
-                <th className="py-2.5 px-4 text-xs font-bold text-slate-600 uppercase">EV Demand Overlap</th>
-                <th className="py-2.5 px-4 text-xs font-bold text-slate-600 uppercase">Synergy Score</th>
-                <th className="py-2.5 px-4 text-xs font-bold text-slate-600 uppercase">Policy Recommendation</th>
+      {/* Complete Leaderboard Table */}
+      <motion.div variants={item} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Indore Municipal Feeder Solar Ranking Leaderboard</h2>
+            <p className="text-xs text-slate-500">Directly backed by Malwa irradiance telemetry &amp; spatial overlap metrics</p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs text-slate-700">
+            <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100">
+              <tr>
+                <th className="py-3 px-4">Rank</th>
+                <th className="py-3 px-4">Municipal Zone</th>
+                <th className="py-3 px-4">Pincode</th>
+                <th className="py-3 px-4">Daily GHI</th>
+                <th className="py-3 px-4">Rooftop Index</th>
+                <th className="py-3 px-4">EV Overlap</th>
+                <th className="py-3 px-4">Grid Offset</th>
+                <th className="py-3 px-4">Computed SSI</th>
+                <th className="py-3 px-4 text-right">Policy Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {zones.map(z => (
-                <tr key={z.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-2.5 px-4 font-semibold text-slate-900">{z.area}</td>
-                  <td className="py-2.5 px-4 text-amber-700 font-semibold">{z.solarIrradiance} kWh/m²</td>
-                  <td className="py-2.5 px-4 text-slate-600">{z.rooftopPotential}%</td>
-                  <td className="py-2.5 px-4 text-slate-600">{z.evDemandOverlap}%</td>
-                  <td className="py-2.5 px-4 font-black" style={{ color: z.recommended ? '#d97706' : '#64748b' }}>{z.score}</td>
-                  <td className="py-2.5 px-4">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                      z.recommended ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
+            <tbody className="divide-y divide-slate-100 font-medium">
+              {computedZones.map((z, idx) => (
+                <tr key={z.pincode} className="hover:bg-slate-50/80 transition-colors">
+                  <td className="py-3.5 px-4 font-bold text-slate-900">#{idx + 1}</td>
+                  <td className="py-3.5 px-4 font-bold text-slate-900 flex items-center gap-2">
+                    <Building2 size={14} className="text-slate-400" />
+                    <span>{z.area_name}</span>
+                  </td>
+                  <td className="py-3.5 px-4 font-mono text-slate-500">{z.pincode}</td>
+                  <td className="py-3.5 px-4 text-amber-600 font-bold">{z.daily_ghi_kwh} kWh/m²</td>
+                  <td className="py-3.5 px-4">{z.rooftop_potential_score} / 100</td>
+                  <td className="py-3.5 px-4">{z.ev_demand_overlap_score} / 100</td>
+                  <td className="py-3.5 px-4 text-emerald-600 font-bold">-{z.grid_dependency_reduction_pct}%</td>
+                  <td className="py-3.5 px-4">
+                    <span className="font-extrabold text-sm text-slate-900">{z.computedSSI}</span>
+                    <span className="text-[10px] text-slate-400 ml-0.5">/100</span>
+                  </td>
+                  <td className="py-3.5 px-4 text-right">
+                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+                      z.isSolarFirst
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
                     }`}>
-                      {z.recommended ? '☀️ Solar-First Priority' : 'Standard Grid Feed'}
+                      {z.isSolarFirst ? 'Solar-First Co-Location' : 'Standard Grid Feeder'}
                     </span>
                   </td>
                 </tr>

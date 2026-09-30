@@ -45,6 +45,33 @@
       "script_path": "models/scripts/train_pinn.py"
     },
     {
+      "id": "PI-LSTM-v1",
+      "name": "Physics-Informed LSTM Recurrent Feeder Load Forecaster",
+      "framework": "PyTorch 2.2",
+      "architecture": "2-Layer Recurrent LSTM (64 Hidden Units) + Physics Regularized Head",
+      "input_sequence": "24-Hour Lookback Window (X_{t-23:t})",
+      "output_target": "predicted_feeder_demand_kw_t1",
+      "physics_constraints": [
+        "Thermal Headroom Upper Bound (P <= 902.5 kW)",
+        "Rate-of-Change Ramp Limits (dP/dt <= Delta P_max)"
+      ],
+      "hyperparameters": {
+        "learning_rate": 0.001,
+        "batch_size": 64,
+        "epochs": 40,
+        "lambda_physics_weight": 0.65,
+        "sequence_length": 24
+      },
+      "evaluation_metrics": {
+        "standard_lstm_mae_kw": 48.2,
+        "pi_lstm_mae_kw": 31.4,
+        "error_reduction_pct": 34.9,
+        "thermal_overload_violations": 0
+      },
+      "notebook_path": "models/notebooks/06_Physics_Informed_LSTM_Grid_Forecasting.ipynb",
+      "script_path": "models/scripts/train_pinn_lstm.py"
+    },
+    {
       "id": "GNN-Place-v3",
       "name": "Spatial Graph Neural Network for EV Fast-Charger Placement",
       "framework": "PyTorch Geometric (PyG)",

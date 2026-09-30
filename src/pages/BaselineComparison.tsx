@@ -39,7 +39,7 @@ export default function BaselineComparison() {
     { metric: 'Grid Safety', ChargeSense: csGridSafe, Uniform: uniformGridSafe, Population: popGridSafe },
     { metric: 'Utilization', ChargeSense: csUtil, Uniform: uniformUtil, Population: popUtil },
     { metric: 'ROI Speed', ChargeSense: 85, Uniform: 40, Population: 58 },
-    { metric: 'V2G Potential', ChargeSense: 78, Uniform: 30, Population: 45 },
+    { metric: 'Solar Synergy', ChargeSense: 88, Uniform: 30, Population: 45 },
     { metric: 'Accessibility', ChargeSense: 88, Uniform: 60, Population: 72 },
   ]
 

@@ -183,7 +183,7 @@ export default function UserNearestStations() {
             className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-sm"
           >
             <Navigation size={15} className={locating ? 'animate-spin' : ''} />
-            {locating ? 'Detecting GPS...' : '📍 Use Live GPS'}
+            {locating ? 'Detecting GPS...' : 'Use Live GPS'}
           </button>
 
           {/* Quick Landmark Dropdown */}
@@ -280,7 +280,7 @@ export default function UserNearestStations() {
               <Marker position={[userLocation.lat, userLocation.lng]} icon={userIcon}>
                 <Popup>
                   <div className="p-1">
-                    <h4 className="font-bold text-blue-600 text-xs">📍 Your Location</h4>
+                    <h4 className="font-bold text-blue-600 text-xs">Your Location</h4>
                     <p className="text-[10px] text-slate-700">{userLocation.name}</p>
                     <span className="text-[9px] text-slate-500 font-mono block mt-1">
                       {userLocation.lat.toFixed(4)}, {userLocation.lng.toFixed(4)}
@@ -341,7 +341,7 @@ export default function UserNearestStations() {
                           to="/booking"
                           className="mt-3 block text-center px-3 py-1.5 bg-emerald-600 text-white font-bold text-[11px] rounded-lg hover:bg-emerald-700 transition-all shadow-sm"
                         >
-                          Book Slot Here ⚡
+                          Book Slot Here
                         </Link>
                       </div>
                     </Popup>
@@ -419,7 +419,7 @@ export default function UserNearestStations() {
                   filterType === 'fast' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                ⚡ DC Fast
+                DC Fast
               </button>
               <button
                 onClick={() => setFilterType('available')}
@@ -427,7 +427,7 @@ export default function UserNearestStations() {
                   filterType === 'available' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                🟢 Ready Now
+                Ready Now
               </button>
             </div>
           </div>

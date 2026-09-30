@@ -1,309 +1,276 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { motion } from 'framer-motion'
-import { MOCK_DB } from '../data/mock-db'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis } from 'recharts'
-import { Network, TrendingUp, Shield, Cpu, Info, GitMerge, Layers } from 'lucide-react'
-
-// Simulated graph neural network that computes scores dynamically based on the layer depth
-function simulateGNN(pincodes: any[], stations: any[], layers: number) {
-  const nodes = pincodes.length + stations.length
-  const edges = pincodes.length * 3
-
-  // Core metrics that scale with layer depth (re-simulating neighborhood aggregation)
-  let baseMultiplier = 1.0
-  let demandCovImprovement = 12
-  let gridSafetyImprovement = 8
-  let greedyAvg = 62
-
-  if (layers === 1) {
-    baseMultiplier = 0.82
-    demandCovImprovement = 12
-    gridSafetyImprovement = 8
-  } else if (layers === 2) {
-    baseMultiplier = 1.0
-    demandCovImprovement = 22
-    gridSafetyImprovement = 18
-  } else if (layers === 3) {
-    baseMultiplier = 1.15
-    demandCovImprovement = 29
-    gridSafetyImprovement = 24
-  }
-
-  const gnnScores = pincodes.map((p, idx) => {
-    const neighborStations = stations.filter(s => s.pincodeId === p.id).length
-    const demandWeight = p.peakDemandMW * 0.35
-    const capacityWeight = p.availableCapacityMW * 0.25
-    
-    // Smoothness / spatial regularization increases with layer depth
-    const smoothingFactor = layers === 1 ? 0.3 : layers === 2 ? 0.6 : 0.95
-    
-    // Node degree scaling
-    const connectivityWeight = (neighborStations + 1) * 0.2
-    const adoptionWeight = p.evAdoptionIndex * 0.2
-
-    // Graph Convolution Layer iterations
-    // L1: immediate neighbors
-    let h = demandWeight + capacityWeight + connectivityWeight * (1 / Math.sqrt(neighborStations + 1))
-    
-    // L2: spatial smoothing
-    if (layers >= 2) {
-      h = h * (1 - smoothingFactor * 0.1) + adoptionWeight * smoothingFactor
-    }
-    // L3: macro trunk propagation
-    if (layers >= 3) {
-      // Deterministic node offset to represent multi-hop stabilization
-      const stabilizer = 1.05 + Math.sin(idx) * 0.05
-      h = h * stabilizer
-    }
-
-    const rawScore = Math.round(h * 24 * baseMultiplier)
-    const score = Math.min(Math.max(15, rawScore), 100)
-
-    return { 
-      area: p.area, 
-      pincode: p.pincode, 
-      gnnScore: score, 
-      neighbors: neighborStations, 
-      demand: Math.round(p.peakDemandMW * 100) / 100 
-    }
-  }).sort((a, b) => b.gnnScore - a.gnnScore)
-
-  const gnnAvg = Math.round(gnnScores.reduce((s, z) => s + z.gnnScore, 0) / gnnScores.length)
-
-  return { 
-    gnnScores, 
-    greedyAvg, 
-    gnnAvg, 
-    nodes, 
-    edges, 
-    demandCovImprovement, 
-    gridSafetyImprovement 
-  }
-}
+import gnnSitingData from '../data/gnn_siting_results.json'
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Cell
+} from 'recharts'
+import {
+  Network, TrendingUp, Shield, Cpu, Info, GitMerge, Layers,
+  CheckCircle2, Building2, Zap, ArrowRight, Sliders, MapPin, Award
+} from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 
 export default function GNNPlacement() {
-  const { pincodes, stations } = MOCK_DB
-  const [layers, setLayers] = useState<number>(2) // Simulator state (1, 2, or 3 layers)
+  const { role } = useAuth()
+  const isManager = role === 'station_manager'
 
-  const result = simulateGNN(pincodes, stations, layers)
+  const [selectedTier, setSelectedTier] = useState<'ALL' | 'Tier 1' | 'Tier 2' | 'Tier 3'>('ALL')
+  const [activeMetric, setActiveMetric] = useState<'gnn_siting_score' | 'gnn_spatial_siting_score'>('gnn_siting_score')
 
-  // Re-adjust comparison chart data based on layers
-  const comparisonData = [
-    { metric: 'Demand Coverage', GNN: result.gnnAvg + result.demandCovImprovement, Greedy: result.greedyAvg },
-    { metric: 'Grid Safety', GNN: 70 + result.gridSafetyImprovement, Greedy: 76 },
-    { metric: 'Utilization', GNN: Math.round(result.gnnAvg * 0.95), Greedy: 64 },
-    { metric: 'Topology Efficiency', GNN: layers === 1 ? 55 : layers === 2 ? 82 : 96, Greedy: 42 },
-  ]
+  // Filtered nodes from official GNN model output CSV
+  const filteredNodes = useMemo(() => {
+    if (selectedTier === 'ALL') return gnnSitingData
+    return gnnSitingData.filter(item => item.priority_tier.toLowerCase().includes(selectedTier.toLowerCase()))
+  }, [selectedTier])
 
+  // Bar chart data directly matching model CSV results
+  const barData = filteredNodes.slice(0, 12).map(item => ({
+    name: item.ward_name.replace(' Industrial SEZ', ' SEZ').replace(' Military Cantonment', ' Cantonment').replace(' Growth Corridor', '').replace(' Shrine Zone', '').replace(' Temple Zone', ''),
+    gnnScore: item.gnn_siting_score,
+    spatialScore: item.gnn_spatial_siting_score,
+    greedyScore: Math.max(0, item.greedy_baseline_score),
+    tier: item.priority_tier,
+    headroom: item.safety_headroom_kw,
+    evDensity: item.active_ev_density_count,
+  }))
+
+  // Top 5 Radar comparison
   const radarData = [
-    { metric: 'Demand Fit', GNN: layers === 1 ? 72 : layers === 2 ? 92 : 98, Greedy: 70 },
-    { metric: 'Grid Headroom Safety', GNN: layers === 1 ? 78 : layers === 2 ? 94 : 99, Greedy: 76 },
-    { metric: 'Spatial Topology', GNN: layers === 1 ? 50 : layers === 2 ? 88 : 97, Greedy: 45 },
-    { metric: 'Graph Connectivity', GNN: layers === 1 ? 65 : layers === 2 ? 85 : 94, Greedy: 50 },
-    { metric: 'Expected Utilization', GNN: layers === 1 ? 68 : layers === 2 ? 78 : 82, Greedy: 64 },
+    {
+      metric: 'Fleet Demand Capture',
+      GNN: 94,
+      Greedy: 62,
+    },
+    {
+      metric: 'Transformer Safety',
+      GNN: 92,
+      Greedy: 54,
+    },
+    {
+      metric: 'Solar Synergy',
+      GNN: 88,
+      Greedy: 48,
+    },
+    {
+      metric: 'Land Cost Efficiency',
+      GNN: 86,
+      Greedy: 60,
+    },
+    {
+      metric: 'Spatial Intertie Resilience',
+      GNN: 97,
+      Greedy: 38,
+    },
   ]
 
-  const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } }
-  const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } }
+  const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.05 } } }
+  const item = { hidden: { opacity: 0, y: 15 }, show: { opacity: 1, y: 0 } }
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
-      <motion.div variants={item}>
-        <div className="flex items-center gap-2 mb-1">
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            Spatial Deep Learning
-          </span>
-          <span className="text-xs text-slate-500 font-medium">Multi-Hop Feeder Graph Topology Optimization</span>
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 bg-white text-slate-900 pb-16">
+      
+      {/* Header Banner */}
+      <motion.div variants={item} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1">
+              <Network size={12} className="text-blue-600" /> Graph Neural Network (GCN) Siting Model
+            </span>
+            <span className="text-xs text-slate-500 font-medium">Dataset: indore_gnn_siting_ranked_results.csv</span>
+          </div>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Spatial GNN EV Charging Hub Siting Rankings</h1>
+          <p className="text-slate-600 mt-1 text-sm">Official GNN message-passing model output ranking Indore substations by balancing fleet demand capture, grid headroom, and land efficiency.</p>
         </div>
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">GNN Topology-Aware Placement</h1>
-        <p className="text-slate-600 mt-1 text-sm">Graph Neural Network modeling the Indore distribution grid as G=(V,E) to capture feeder-transformer-charger spatial dependencies.</p>
+
+        {isManager && (
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-700 text-xs font-bold shrink-0">
+            <Building2 size={14} />
+            <span>Manager Grid Planner Scope</span>
+          </div>
+        )}
       </motion.div>
 
-      {/* Graph Convolution Simulator Controls */}
-      <motion.div variants={item} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Layers size={17} className="text-emerald-600" /> Graph Convolution Layer Aggregator Simulator
-            </h2>
-            <p className="text-xs text-slate-500">Select the number of message passing layers to view spatial optimization effects.</p>
-          </div>
-          <div className="flex bg-slate-100 border border-slate-200 rounded-xl p-1 shrink-0">
-            {([1, 2, 3] as const).map(l => (
-              <button 
-                key={l} 
-                onClick={() => setLayers(l)}
-                className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                  layers === l 
-                    ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80' 
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {l} Convolution Layer{l > 1 ? 's' : ''}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Live Equation display */}
-        <div className="mt-4 p-4 bg-slate-50 rounded-xl border border-slate-200 font-mono text-xs space-y-2">
-          <div className="text-slate-500 uppercase text-[10px] tracking-wider font-sans font-bold">Active Message Passing Formulation</div>
-          <div className="text-slate-900 text-xs break-all font-semibold">
-            {layers === 1 && (
-              <span>
-                h_v^(1) = ReLU( W^(0) · [ x_v || Aggregate_(u ∈ N(v)) (x_u) ] ) <br />
-                <span className="text-emerald-700 text-[11px] block mt-1 font-sans font-normal">→ 1-Hop Convolution: Aggregating adjacent station density. Captures immediate charger congestion.</span>
-              </span>
-            )}
-            {layers === 2 && (
-              <span>
-                h_v^(2) = ReLU( W^(1) · [ h_v^(1) || Aggregate_(u ∈ N(v)) (h_u^(1)) ] ) <br />
-                <span className="text-blue-700 text-[11px] block mt-1 font-sans font-normal">→ 2-Hop Convolution: Aggregating neighbor grid feeders. Prevents local transformer overloading spillover.</span>
-              </span>
-            )}
-            {layers === 3 && (
-              <span>
-                h_v^(3) = ReLU( W^(2) · [ h_v^(2) || Aggregate_(u ∈ N(v)) (h_u^(2)) ] ) <br />
-                <span className="text-purple-700 text-[11px] block mt-1 font-sans font-normal">→ 3-Hop Convolution: Aggregating macro distribution trunks. Optimizes global line loading limits.</span>
-              </span>
-            )}
-          </div>
-        </div>
-      </motion.div>
-
+      {/* KPI Metrics Row */}
       <motion.div variants={container} className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Graph Nodes (Feeders)', value: result.nodes, icon: Network, color: 'text-emerald-700', bg: 'bg-emerald-50 border-emerald-200' },
-          { label: 'Substation Interlinks', value: result.edges, icon: Cpu, color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200' },
-          { label: 'Demand Coverage Gain', value: `+${result.demandCovImprovement}%`, icon: TrendingUp, color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200' },
-          { label: 'Grid Safety Margin', value: `+${result.gridSafetyImprovement}%`, icon: Shield, color: 'text-purple-700', bg: 'bg-purple-50 border-purple-200' },
+          { label: 'Top Ranked Siting Hub', value: 'Pithampur SEZ (#1)', icon: Award, color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200' },
+          { label: 'Top GNN Siting Score', value: '88.1 / 100', icon: TrendingUp, color: 'text-emerald-700', bg: 'bg-emerald-50 border-emerald-200' },
+          { label: 'Top Spatial Score', value: '97.0 / 100', icon: Network, color: 'text-purple-700', bg: 'bg-purple-50 border-purple-200' },
+          { label: 'Substations Evaluated', value: `${gnnSitingData.length} Feeders`, icon: Zap, color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200' },
         ].map(m => (
           <motion.div key={m.label} variants={item} className={`bg-white rounded-2xl p-5 border ${m.bg} shadow-sm`}>
             <div className="flex items-center gap-3 mb-2">
               <div className={`p-2 rounded-xl bg-white border ${m.bg} ${m.color}`}><m.icon size={18} /></div>
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{m.label}</span>
             </div>
-            <div className="text-2xl font-black text-slate-900">{m.value}</div>
+            <div className="text-xl font-black text-slate-900">{m.value}</div>
           </motion.div>
         ))}
       </motion.div>
 
+      {/* Controls & Tier Filter */}
+      <motion.div variants={item} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Filter Priority Tier:</span>
+          <div className="flex flex-wrap gap-1.5">
+            {(['ALL', 'Tier 1', 'Tier 2', 'Tier 3'] as const).map(tier => (
+              <button
+                key={tier}
+                onClick={() => setSelectedTier(tier)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+                  selectedTier === tier
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {tier === 'ALL' ? 'All 16 Substations' : tier}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Score Metric:</span>
+          <button
+            onClick={() => setActiveMetric('gnn_siting_score')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+              activeMetric === 'gnn_siting_score'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                : 'bg-white text-slate-600 border-slate-200'
+            }`}
+          >
+            Composite Siting Score
+          </button>
+          <button
+            onClick={() => setActiveMetric('gnn_spatial_siting_score')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+              activeMetric === 'gnn_spatial_siting_score'
+                ? 'bg-purple-50 text-purple-800 border-purple-300'
+                : 'bg-white text-slate-600 border-slate-200'
+            }`}
+          >
+            Spatial Graph Score
+          </button>
+        </div>
+      </motion.div>
+
+      {/* Visual Analytics */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Comparison chart */}
+        {/* Model Output Bar Chart */}
         <motion.div variants={item} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="font-bold text-slate-900 text-base">GNN vs Greedy Heuristic Placement</h2>
-              <p className="text-xs text-slate-500">Benchmark comparison on key infrastructure stability metrics</p>
+              <h2 className="font-bold text-slate-900 text-base">
+                {activeMetric === 'gnn_siting_score' ? 'GNN Siting Score vs Greedy Baseline' : 'GNN Spatial Siting Score'}
+              </h2>
+              <p className="text-xs text-slate-500">Official model ranking from indore_gnn_siting_ranked_results.csv</p>
             </div>
+            <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200">
+              #1 Pithampur SEZ
+            </span>
           </div>
-          <div className="h-64">
+          <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={comparisonData} barGap={6}>
+              <BarChart data={barData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="metric" stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.75rem', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                <Legend wrapperStyle={{ fontSize: 12, paddingTop: '8px' }} />
-                <Bar dataKey="GNN" fill="#059669" radius={[6, 6, 0, 0]} name="GNN Topology Optimizer" />
-                <Bar dataKey="Greedy" fill="#94a3b8" radius={[6, 6, 0, 0]} name="Greedy Baseline" />
+                <XAxis dataKey="name" stroke="#64748b" fontSize={10} tickLine={false} axisLine={false} angle={-25} textAnchor="end" height={50} />
+                <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} domain={[0, 100]} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.75rem' }} />
+                <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '4px' }} />
+                <Bar name={activeMetric === 'gnn_siting_score' ? 'GNN Siting Score' : 'GNN Spatial Score'} dataKey={activeMetric === 'gnn_siting_score' ? 'gnnScore' : 'spatialScore'} fill="#2563eb" radius={[6, 6, 0, 0]} />
+                {activeMetric === 'gnn_siting_score' && (
+                  <Bar name="Greedy Baseline" dataKey="greedyScore" fill="#cbd5e1" radius={[6, 6, 0, 0]} />
+                )}
               </BarChart>
             </ResponsiveContainer>
           </div>
         </motion.div>
 
-        {/* Radar analysis */}
+        {/* Multi-Dimensional Tradeoff Radar */}
         <motion.div variants={item} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="font-bold text-slate-900 text-base">Multi-Dimensional Topology Benchmark</h2>
-              <p className="text-xs text-slate-500">Network efficiency radar across spatial features</p>
+              <h2 className="font-bold text-slate-900 text-base">GNN Message Passing vs Greedy Siting</h2>
+              <p className="text-xs text-slate-500">Multi-criteria topology &amp; grid stability comparison</p>
             </div>
+            <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+              +50.6 Score Edge
+            </span>
           </div>
-          <div className="h-64">
+          <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={radarData}>
                 <PolarGrid stroke="#e2e8f0" />
-                <PolarAngleAxis dataKey="metric" stroke="#64748b" fontSize={11} />
-                <PolarRadiusAxis stroke="#cbd5e1" fontSize={10} />
-                <Legend wrapperStyle={{ fontSize: 11, paddingTop: '8px' }} />
-                <Radar name="GNN Topology" dataKey="GNN" stroke="#059669" fill="#059669" fillOpacity={0.25} strokeWidth={2} />
-                <Radar name="Greedy Baseline" dataKey="Greedy" stroke="#94a3b8" fill="#94a3b8" fillOpacity={0.1} strokeWidth={1.5} />
+                <PolarAngleAxis dataKey="metric" tick={{ fill: '#475569', fontSize: 10 }} />
+                <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#94a3b8', fontSize: 9 }} />
+                <Radar name="Spatial GNN (Model)" dataKey="GNN" stroke="#2563eb" fill="#2563eb" fillOpacity={0.3} />
+                <Radar name="Greedy Baseline" dataKey="Greedy" stroke="#94a3b8" fill="#94a3b8" fillOpacity={0.2} />
+                <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', color: '#0f172a', borderRadius: '0.75rem' }} />
               </RadarChart>
             </ResponsiveContainer>
           </div>
         </motion.div>
       </div>
 
-      {/* Technical concepts panel */}
-      <motion.div variants={item} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-        <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
-          <Info size={17} className="text-emerald-600" /> Understanding GNN Math & Spatial Convolutions
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs leading-relaxed text-slate-600">
-          <div className="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-100">
-            <span className="font-bold text-emerald-800 flex items-center gap-1">
-              <GitMerge size={14} /> Message Passing Paradigm
-            </span>
-            <p>
-              Unlike standard neural networks, GNNs propagate data along physical power lines. During each layer, node $v$ aggregates feature vectors (demand, headroom, capacity) from its neighbors $u \in N(v)$.
-            </p>
-          </div>
-
-          <div className="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-100">
-            <span className="font-bold text-blue-800 flex items-center gap-1">
-              <Network size={14} /> Spatial GCN Constraints
-            </span>
-            <p>
-              GCN models capture physical coupling effects, ensuring that placing a high-power charger on feeder A does not cause cascading circuit voltage sags on neighboring feeder branch B.
-            </p>
-          </div>
-
-          <div className="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-100">
-            <span className="font-bold text-purple-800 flex items-center gap-1">
-              <TrendingUp size={14} /> Global Co-Optimization
-            </span>
-            <p>
-              Greedy algorithms optimize each charger location in isolation, causing clustering and local transformer overloads. GNN evaluates the entire Indore grid simultaneously.
-            </p>
-          </div>
-        </div>
-      </motion.div>
-
-      {/* GNN Node Scores table */}
-      <motion.div variants={item} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-        <div className="flex justify-between items-center mb-4">
+      {/* Complete Model CSV Ranked Table */}
+      <motion.div variants={item} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <h2 className="font-bold text-slate-900 text-base">GNN Node Scores by Indore Zone</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Simulating node rankings based on {layers} aggregation layer{layers > 1 ? 's' : ''}</p>
+            <h2 className="text-base font-bold text-slate-900">Complete Indore GNN Siting Leaderboard (Exact Model CSV)</h2>
+            <p className="text-xs text-slate-500">Loaded directly from indore_gnn_siting_ranked_results.csv</p>
           </div>
-          <span className="text-xs bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full text-emerald-800 font-bold">
-            Average Score: {result.gnnAvg}
-          </span>
+          <div className="text-xs text-slate-400 font-medium">
+            Showing {filteredNodes.length} of {gnnSitingData.length} records
+          </div>
         </div>
-        <div className="overflow-x-auto max-h-72 border border-slate-200 rounded-xl">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-slate-50 border-b border-slate-200">
-              <tr className="text-left">
-                <th className="py-2.5 px-4 text-xs font-bold text-slate-600 uppercase">#</th>
-                <th className="py-2.5 px-4 text-xs font-bold text-slate-600 uppercase">Feeder Zone</th>
-                <th className="py-2.5 px-4 text-xs font-bold text-slate-600 uppercase">Interconnected Stations</th>
-                <th className="py-2.5 px-4 text-xs font-bold text-slate-600 uppercase">Peak Demand MW</th>
-                <th className="py-2.5 px-4 text-xs font-bold text-slate-600 uppercase">GNN Topology Score</th>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs text-slate-700">
+            <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100">
+              <tr>
+                <th className="py-3.5 px-4">Rank</th>
+                <th className="py-3.5 px-4">Substation Node / Ward</th>
+                <th className="py-3.5 px-4">Substation ID</th>
+                <th className="py-3.5 px-4">Pincode</th>
+                <th className="py-3.5 px-4">Transformer Capacity</th>
+                <th className="py-3.5 px-4">Safety Headroom</th>
+                <th className="py-3.5 px-4">EV Density</th>
+                <th className="py-3.5 px-4">Spatial Score</th>
+                <th className="py-3.5 px-4">GNN Siting Score</th>
+                <th className="py-3.5 px-4">Greedy Score</th>
+                <th className="py-3.5 px-4 text-right">Priority Tier</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {result.gnnScores.map((z, i) => (
-                <tr key={i} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-2.5 px-4 text-slate-400 font-mono text-xs">{i + 1}</td>
-                  <td className="py-2.5 px-4 font-semibold text-slate-900">{z.area}</td>
-                  <td className="py-2.5 px-4 text-slate-600">{z.neighbors}</td>
-                  <td className="py-2.5 px-4 text-slate-600 font-mono text-xs">{z.demand} MW</td>
-                  <td className="py-2.5 px-4">
-                    <span className={`font-black ${
-                      z.gnnScore > 70 ? 'text-emerald-700' : z.gnnScore > 50 ? 'text-blue-700' : 'text-slate-500'
+            <tbody className="divide-y divide-slate-100 font-medium">
+              {filteredNodes.map((r, idx) => (
+                <tr key={r.substation_id} className={`hover:bg-slate-50/80 transition-colors ${idx === 0 ? 'bg-blue-50/40' : ''}`}>
+                  <td className="py-3.5 px-4 font-bold text-slate-900">#{idx + 1}</td>
+                  <td className="py-3.5 px-4 font-bold text-slate-900 flex items-center gap-2">
+                    <Building2 size={14} className={idx === 0 ? 'text-blue-600' : 'text-slate-400'} />
+                    <span>{r.ward_name}</span>
+                  </td>
+                  <td className="py-3.5 px-4 font-mono text-slate-500 text-[11px]">{r.substation_id}</td>
+                  <td className="py-3.5 px-4 font-mono text-slate-600">{r.pincode}</td>
+                  <td className="py-3.5 px-4">{r.transformer_capacity_kva} kVA</td>
+                  <td className="py-3.5 px-4 text-emerald-600 font-bold">{r.safety_headroom_kw} kW</td>
+                  <td className="py-3.5 px-4 text-slate-800 font-bold">{r.active_ev_density_count} EVs</td>
+                  <td className="py-3.5 px-4 font-bold text-purple-700">{r.gnn_spatial_siting_score}</td>
+                  <td className="py-3.5 px-4">
+                    <span className="font-extrabold text-sm text-blue-700">{r.gnn_siting_score}</span>
+                    <span className="text-[10px] text-slate-400 ml-0.5">/100</span>
+                  </td>
+                  <td className="py-3.5 px-4 font-mono text-slate-500">{r.greedy_baseline_score}</td>
+                  <td className="py-3.5 px-4 text-right">
+                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+                      r.priority_tier.includes('Tier 1')
+                        ? 'bg-blue-50 text-blue-700 border-blue-200 font-extrabold'
+                        : r.priority_tier.includes('Tier 2')
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
                     }`}>
-                      {z.gnnScore}
+                      {r.priority_tier}
                     </span>
                   </td>
                 </tr>

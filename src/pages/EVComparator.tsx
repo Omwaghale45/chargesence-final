@@ -598,7 +598,7 @@ export default function EVComparator() {
               <p className="text-xs text-slate-500 mt-0.5">Direct comparative benchmark of battery chemistry, DC charge curves, motor output, and pricing</p>
             </div>
             <span className="text-xs text-emerald-800 font-extrabold bg-emerald-50 px-3.5 py-1.5 rounded-xl border border-emerald-200/80 shadow-xs flex items-center gap-1.5 self-start sm:self-center">
-              <span>🏆</span> Best In Class Highlighted
+              <span>(Best)</span> Best In Class Highlighted
             </span>
           </div>
 
@@ -633,7 +633,7 @@ export default function EVComparator() {
                 <tr className="bg-slate-50/90 border-t border-b border-slate-200/80">
                   <td colSpan={4} className="py-2.5 px-4 font-bold text-xs uppercase tracking-wider text-emerald-900 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                    💰 Pricing & Economics
+                    Pricing & Economics
                   </td>
                 </tr>
 
@@ -656,7 +656,7 @@ export default function EVComparator() {
                             isWinner ? 'bg-emerald-50/80 text-emerald-900 font-black border-x border-emerald-100/70' : 'text-slate-800 font-semibold'
                           }`}>
                             {val} {spec.unit}
-                            {isWinner && <span className="ml-1.5 inline-block text-xs">🏆</span>}
+                            {isWinner && <span className="ml-1.5 inline-block text-[10px] text-emerald-800 font-bold uppercase">(Best)</span>}
                           </td>
                         )
                       })}
@@ -668,7 +668,7 @@ export default function EVComparator() {
                 <tr className="bg-slate-50/90 border-t border-b border-slate-200/80">
                   <td colSpan={4} className="py-2.5 px-4 font-bold text-xs uppercase tracking-wider text-emerald-900 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                    ⚡ Battery, Range & Fast-Charging
+                    Battery, Range & Fast-Charging
                   </td>
                 </tr>
 
@@ -692,7 +692,7 @@ export default function EVComparator() {
                             isWinner ? 'bg-emerald-50/80 text-emerald-900 font-black border-x border-emerald-100/70' : 'text-slate-800 font-semibold'
                           }`}>
                             {val} {spec.unit}
-                            {isWinner && <span className="ml-1.5 inline-block text-xs">🏆</span>}
+                            {isWinner && <span className="ml-1.5 inline-block text-[10px] text-emerald-800 font-bold uppercase">(Best)</span>}
                           </td>
                         )
                       })}
@@ -730,7 +730,7 @@ export default function EVComparator() {
                 <tr className="bg-slate-50/90 border-t border-b border-slate-200/80">
                   <td colSpan={4} className="py-2.5 px-4 font-bold text-xs uppercase tracking-wider text-emerald-900 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                    🏎️ Powertrain & Driving Dynamics
+                    Powertrain & Driving Dynamics
                   </td>
                 </tr>
 
@@ -753,7 +753,7 @@ export default function EVComparator() {
                             isWinner ? 'bg-emerald-50/80 text-emerald-900 font-black border-x border-emerald-100/70' : 'text-slate-800 font-semibold'
                           }`}>
                             {val} {spec.unit}
-                            {isWinner && <span className="ml-1.5 inline-block text-xs">🏆</span>}
+                            {isWinner && <span className="ml-1.5 inline-block text-[10px] text-emerald-800 font-bold uppercase">(Best)</span>}
                           </td>
                         )
                       })}
@@ -775,7 +775,7 @@ export default function EVComparator() {
                 <tr className="bg-slate-50/90 border-t border-b border-slate-200/80">
                   <td colSpan={4} className="py-2.5 px-4 font-bold text-xs uppercase tracking-wider text-emerald-900 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                    🛡️ Warranty & User Satisfaction
+                    Warranty & User Satisfaction
                   </td>
                 </tr>
 
@@ -811,8 +811,8 @@ export default function EVComparator() {
                           <td key={idx} className={`p-4 text-center font-bold font-mono ${
                             isWinner ? 'bg-emerald-50/80 text-emerald-900 font-black border-x border-emerald-100/70' : 'text-slate-800'
                           }`}>
-                            ⭐ {ev.rating} / 5
-                            {isWinner && <span className="ml-1.5 inline-block text-xs">🏆</span>}
+                            {ev.rating} / 5
+                            {isWinner && <span className="ml-1.5 inline-block text-[10px] text-emerald-800 font-bold uppercase">(Best)</span>}
                           </td>
                         )
                       })}
@@ -840,7 +840,7 @@ export default function EVComparator() {
                 onClick={() => setPicking(null)}
                 className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 

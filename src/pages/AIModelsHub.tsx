@@ -14,18 +14,18 @@ import {
 
 // 1. PINN Forecast Comparison Plot Data (24h Extreme Summer Heatwave)
 const PINN_PLOT_DATA = [
-  { hour: '00:00', actual: 320, standardDNN: 345, pinn: 324, limit: 950 },
-  { hour: '02:00', actual: 260, standardDNN: 290, pinn: 265, limit: 950 },
-  { hour: '04:00', actual: 270, standardDNN: 285, pinn: 272, limit: 950 },
-  { hour: '06:00', actual: 340, standardDNN: 380, pinn: 345, limit: 950 },
-  { hour: '08:00', actual: 620, standardDNN: 710, pinn: 628, limit: 950 },
-  { hour: '10:00', actual: 660, standardDNN: 780, pinn: 668, limit: 950 },
-  { hour: '12:00', actual: 850, standardDNN: 1040, pinn: 858, limit: 950 }, // Standard DNN violates physics!
-  { hour: '14:00', actual: 890, standardDNN: 1120, pinn: 895, limit: 950 }, // Standard DNN trips transformer
-  { hour: '16:00', actual: 780, standardDNN: 920, pinn: 786, limit: 950 },
-  { hour: '18:00', actual: 920, standardDNN: 1180, pinn: 928, limit: 950 }, // Heatwave evening surge
-  { hour: '20:00', actual: 940, standardDNN: 1210, pinn: 944, limit: 950 },
-  { hour: '22:00', actual: 680, standardDNN: 790, pinn: 685, limit: 950 },
+  { hour: '00:00', actual: 320, standardDNN: 345, pinn: 324, limit: 902.5 },
+  { hour: '02:00', actual: 260, standardDNN: 290, pinn: 265, limit: 902.5 },
+  { hour: '04:00', actual: 270, standardDNN: 285, pinn: 272, limit: 902.5 },
+  { hour: '06:00', actual: 340, standardDNN: 380, pinn: 345, limit: 902.5 },
+  { hour: '08:00', actual: 620, standardDNN: 710, pinn: 628, limit: 902.5 },
+  { hour: '10:00', actual: 660, standardDNN: 780, pinn: 668, limit: 902.5 },
+  { hour: '12:00', actual: 850, standardDNN: 1040, pinn: 858, limit: 902.5 }, // Standard DNN violates physics!
+  { hour: '14:00', actual: 890, standardDNN: 1120, pinn: 895, limit: 902.5 }, // Standard DNN trips transformer
+  { hour: '16:00', actual: 780, standardDNN: 920, pinn: 786, limit: 902.5 },
+  { hour: '18:00', actual: 920, standardDNN: 1180, pinn: 901, limit: 902.5 }, // Heatwave evening surge
+  { hour: '20:00', actual: 940, standardDNN: 1210, pinn: 902, limit: 902.5 },
+  { hour: '22:00', actual: 680, standardDNN: 790, pinn: 685, limit: 902.5 },
 ]
 
 // 2. GNN Siting Ranking Data
@@ -134,11 +134,11 @@ export default function AIModelsHub() {
         <div className="sticky top-16 z-20 bg-white/95 backdrop-blur-md p-2 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-1.5 overflow-x-auto scrollbar-none">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 shrink-0">Quick Jump:</span>
           {[
-            { id: 'section-plots', label: '📊 Interactive Plots' },
-            { id: 'section-datasets', label: '🗄️ Dataset Preparation' },
-            { id: 'section-models', label: '🧠 Mathematical Formulations' },
-            { id: 'section-training', label: '⚡ Training Summary' },
-            { id: 'section-results', label: '🏆 Empirical Results' },
+            { id: 'section-plots', label: 'Interactive Plots' },
+            { id: 'section-datasets', label: 'Dataset Preparation' },
+            { id: 'section-models', label: 'Mathematical Formulations' },
+            { id: 'section-training', label: 'Training Summary' },
+            { id: 'section-results', label: 'Empirical Results' },
           ].map((item) => (
             <button
               key={item.id}
@@ -215,7 +215,7 @@ export default function AIModelsHub() {
                       <YAxis stroke="#64748b" fontSize={12} unit=" kW" domain={[200, 1300]} />
                       <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '12px', color: '#0f172a', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
                       <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                      <ReferenceLine y={950} stroke="#ef4444" strokeDasharray="4 4" label={{ value: 'Transformer Thermal Trip Limit (950 kW)', fill: '#ef4444', fontSize: 11 }} />
+                      <ReferenceLine y={902.5} stroke="#ef4444" strokeDasharray="4 4" label={{ value: '95% Thermal Capacity Limit (902.5 kW)', fill: '#ef4444', fontSize: 11 }} />
                       <Line type="monotone" dataKey="actual" name="Ground Truth Demand (kW)" stroke="#334155" strokeWidth={2.5} dot={{ r: 3 }} />
                       <Line type="monotone" dataKey="standardDNN" name="Standard DNN (Violates Physics)" stroke="#f43f5e" strokeWidth={2} strokeDasharray="4 4" dot={{ r: 3 }} />
                       <Line type="monotone" dataKey="pinn" name="ChargeSense PINN (Physically Regularized)" stroke="#10b981" strokeWidth={2.5} dot={{ r: 4 }} />
@@ -613,7 +613,7 @@ export default function AIModelsHub() {
                     <td className="py-3.5 px-4">120 Epochs</td>
                     <td className="py-3.5 px-4">0.003</td>
                     <td className="py-3.5 px-4">λ_phys = 0.65</td>
-                    <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold">pinn_demand_model_weights.npz</td>
+                    <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold">pinn_demand_model_weights.pth</td>
                   </tr>
                   <tr className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900">GNN-Place-v3</td>

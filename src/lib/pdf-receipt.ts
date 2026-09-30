@@ -39,6 +39,11 @@ export interface ReceiptData {
   ecopassBalanceRemaining?: number
   carbonSavedKg?: number
   gridPeakReliefKw?: number
+  vercelUrl?: string
+  vercelDeploymentId?: string
+  clerkUserId?: string
+  clerkAuthStatus?: string
+  mongoBookingRef?: string
 }
 
 // Convert Indian Rupee numbers to formal English words
@@ -174,14 +179,28 @@ export async function generateBookingReceiptPdf(data: ReceiptData): Promise<jsPD
       ? 'ELECTRICITY BILL & GST TAX INVOICE — ADVANCE SMART CHARGING SLOT'
       : 'ELECTRICITY BILL & GST TAX INVOICE — CHARGESENSE PASS RESERVATION'
 
+  const vercelHost  = data.vercelUrl || (typeof window !== 'undefined' && window.location.origin ? window.location.origin : 'https://chargesense-ai.vercel.app')
+  const clerkAuthId = data.clerkUserId || (data.userId.startsWith('usr_') ? `clerk_${data.userId}` : data.userId)
+  const mongoDbRef  = data.mongoBookingRef || `MDB-COLL-BOOKING-${data.bookingId}`
+  const vercelDeploy= data.vercelDeploymentId || 'dpl_chargesense_v2_prod'
+
   // ── QR CODE ──────────────────────────────────────────────────────────────────
   const qrPayload = JSON.stringify({
     authority: 'MPPKVVCL-GOVT-MADHYA-PRADESH',
     billNo: invoiceNo,
-    consumer: { id: data.userId, name: data.userName, vehicle: vehicleReg },
+    consumer: { id: data.userId, name: data.userName, vehicle: vehicleReg, clerkAuthId },
     meter: { prev: meterInitial.toFixed(1), curr: meterFinal.toFixed(1), net: `${data.energyKwh.toFixed(1)} kWh` },
     charges: { taxable: `₹${data.totalAmountInr.toFixed(2)}`, gst18: `₹${data.gstInr.toFixed(2)}`, total: `₹${data.grandTotalInr.toFixed(2)}`, status: 'PAID' },
-    sha256: `MPPKVVCL-VALIDATED-${data.bookingId}`,
+    cloudSync: {
+      platform: 'Vercel Serverless Edge',
+      vercelUrl: vercelHost,
+      deploymentId: vercelDeploy,
+      dbEngine: 'MongoDB Atlas v7.0',
+      mongoRef: mongoDbRef,
+      clerkAuthStatus: data.clerkAuthStatus || 'CLERK_SESSION_AUTHENTICATED'
+    },
+    verifyUrl: `${vercelHost}/verify?bill=${encodeURIComponent(invoiceNo)}&ref=${data.bookingId}`,
+    sha256: `MPPKVVCL-VERCEL-CLERK-VALIDATED-${data.bookingId}`,
   })
 
   const qrDataUrl = await QRCode.toDataURL(qrPayload, {
@@ -549,7 +568,7 @@ export async function generateBookingReceiptPdf(data: ReceiptData): Promise<jsPD
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(6)
   doc.text(
-    `🌱  CO₂ Saved: ${carbonKg} kg   •   ${peakKw} kW shifted off-peak feeder demand`,
+    `CO2 Saved: ${carbonKg} kg   •   ${peakKw} kW shifted off-peak feeder demand`,
     MARGIN + 6, y + 37.3
   )
 
@@ -714,7 +733,7 @@ export async function generateBookingReceiptPdf(data: ReceiptData): Promise<jsPD
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(5.5)
   doc.text(
-    `ChargeSense AI • MPPKVVCL Smart Grid Platform  •  Bill Ref: ${invoiceNo}  •  Page 1 of 1`,
+    `ChargeSense AI • MPPKVVCL Smart Grid Platform • Vercel Edge Cloud • Clerk Auth: ${clerkAuthId} • Bill Ref: ${invoiceNo}`,
     MARGIN, footY + 2
   )
   doc.text('Digitally Authenticated Electricity Bill  •  100% Valid GST Tax Invoice', PAGE_W - MARGIN, footY + 2, { align: 'right' })

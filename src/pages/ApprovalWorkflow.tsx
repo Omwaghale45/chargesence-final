@@ -179,7 +179,7 @@ export default function ApprovalWorkflow() {
                   className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl border border-emerald-200 transition-all flex items-center justify-center gap-1.5 shadow-sm"
                 >
                   <Sparkles size={13} className="text-emerald-600" />
-                  {loadingAi[selected.id] ? 'Generating...' : aiRationales[selected.id] ? 'AI Site Analysis Ready' : '✨ AI Site Analysis'}
+                  {loadingAi[selected.id] ? 'Generating...' : aiRationales[selected.id] ? 'AI Site Analysis Ready' : 'AI Site Analysis'}
                 </button>
 
                 {aiRationales[selected.id] && (

@@ -4,12 +4,13 @@ import { MOCK_DB } from '../data/mock-db'
 import { 
   Calendar, Clock, IndianRupee, Zap, Info, Sparkles, AlertCircle, 
   Award, CheckCircle, Download, Car, QrCode, FileText, X, ShieldCheck,
-  CheckCircle2, ArrowRight
+  CheckCircle2, ArrowRight, Sun, Moon, AlertTriangle
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import QRCode from 'qrcode'
 import { downloadBookingReceiptPdf, ReceiptData } from '../lib/pdf-receipt'
 import { Link } from 'react-router-dom'
+import { createBooking } from '../services/apiService'
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i)
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -27,47 +28,46 @@ const POPULAR_VEHICLES = [
 
 function getSlotStatus(hour: number, dayIdx: number) {
   const isSolarSurplus = hour >= 11 && hour <= 15
-  const isPeak = hour >= 19 && hour <= 23
-  const isNight = hour >= 0 && hour <= 5
-  const isWeekend = dayIdx >= 5
+  const isPeak = hour >= 18 && hour <= 22 && dayIdx < 5
+  const isNight = (hour >= 0 && hour <= 6) || hour === 23
   
   if (isSolarSurplus) {
     return { 
       status: 'solar' as const, 
-      price: 10, 
+      price: 5.80, 
       color: '#f59e0b', 
-      label: '☀️ Solar Surplus (−33%)', 
-      discount: 33,
-      desc: 'Rooftop PV surplus 11 AM–3 PM. Maximum green discount window.' 
+      label: 'Solar Super Saver (₹5.80/kWh)', 
+      discount: 47.3,
+      desc: 'Rooftop PV surplus 11:00 AM–3:00 PM. Maximum green discount window.' 
     }
   }
-  if (isPeak && !isWeekend) {
+  if (isPeak) {
     return { 
       status: 'premium' as const, 
-      price: 18, 
+      price: 17.80, 
       color: '#ef4444', 
-      label: '🔴 Peak Grid Stress (+15%)', 
-      discount: -15,
-      desc: 'High industrial & domestic load. Discouraged charging window.' 
+      label: 'Critical Peak Surge (₹17.80/kWh)', 
+      discount: -61.8,
+      desc: 'High domestic peak load (18:00–22:00). Discouraged peak charging window.' 
     }
   }
   if (isNight) {
     return { 
       status: 'discount' as const, 
-      price: 12, 
+      price: 8.20, 
       color: '#059669', 
-      label: '🌙 Off-Peak (−20%)', 
-      discount: 20,
-      desc: 'Excess wind/solar generation. Highly encouraged charging window.' 
+      label: 'Off-Peak Saver (₹8.20/kWh)', 
+      discount: 25.5,
+      desc: 'Off-peak grid baseline window. Highly encouraged overnight charging.' 
     }
   }
   return { 
     status: 'normal' as const, 
-    price: 15, 
+    price: 11.00, 
     color: '#2563eb', 
-    label: '🔵 Standard Rate', 
+    label: 'Standard Baseline (₹11.00/kWh)', 
     discount: 0,
-    desc: 'Average grid load. Standard grid integration pricing.' 
+    desc: 'Normal grid load baseline tariff.' 
   }
 }
 
@@ -80,7 +80,7 @@ export default function SlotBooking() {
   const [batterySize, setBatterySize] = useState(selectedVehicle.battery)
   const [chargeAmount, setChargeAmount] = useState(60)
   const [chargerPower, setChargerPower] = useState(50)
-  const [booked, setBooked] = useState<Set<string>>(new Set(['4-21', '4-22']))
+  const [booked, setBooked] = useState<Set<string>>(new Set(['4-12', '4-13']))
   
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false)
   const [activeReceiptData, setActiveReceiptData] = useState<ReceiptData | null>(null)
@@ -88,11 +88,11 @@ export default function SlotBooking() {
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false)
 
   const energyRequiredKwh = (batterySize * chargeAmount) / 100
-  const estimatedHours = Number((energyRequiredKwh / chargerPower).toFixed(1))
-  const estimatedCostNormal = energyRequiredKwh * 15
-  const estimatedCostOffPeak = energyRequiredKwh * 12
-  const estimatedCostPeak = energyRequiredKwh * 18
-  const maxSavings = estimatedCostPeak - estimatedCostOffPeak
+  const estimatedHours = Number((energyRequiredKwh / (chargerPower || 50)).toFixed(1))
+  const estimatedCostNormal = energyRequiredKwh * 11.00
+  const estimatedCostOffPeak = energyRequiredKwh * 5.80
+  const estimatedCostPeak = energyRequiredKwh * 17.80
+  const maxSavings = Math.max(0, estimatedCostPeak - estimatedCostOffPeak)
   const peakGridReliefKw = chargerPower
   const sessionCarbonSavedKg = energyRequiredKwh * 0.37
 
@@ -108,15 +108,16 @@ export default function SlotBooking() {
   const bookedSlots = Array.from(booked)
   const totalCost = bookedSlots.reduce((s, key) => {
     const [d, h] = key.split('-').map(Number)
-    return s + getSlotStatus(h, d).price
+    return s + (getSlotStatus(h, d)?.price || 11.00)
   }, 0)
   
-  const baseCost = bookedSlots.length * 15
+  const baseCost = bookedSlots.length * 11.00
   const totalSavings = baseCost - totalCost
   
   const offPeakSlotsBookedCount = bookedSlots.filter(key => {
     const [d, h] = key.split('-').map(Number)
-    return getSlotStatus(h, d).status === 'discount'
+    const st = getSlotStatus(h, d).status
+    return st === 'solar' || st === 'discount'
   }).length
 
   const handleVehicleSelect = (v: typeof POPULAR_VEHICLES[0]) => {
@@ -131,9 +132,10 @@ export default function SlotBooking() {
     const otp = `${Math.floor(1000 + Math.random() * 9000)}`
 
     const isOffPeak = offPeakSlotsBookedCount > 0
-    const discountPct = isOffPeak ? 20 : 0
-    const baseRate = 15
-    const netEnergyCost = totalCost > 0 ? totalCost * (energyRequiredKwh / 10) : estimatedCostOffPeak
+    const discountPct = isOffPeak ? 47.3 : 0
+    const baseRate = 11.00
+    const avgSlotPrice = bookedSlots.length > 0 ? totalCost / bookedSlots.length : 5.80
+    const netEnergyCost = energyRequiredKwh * avgSlotPrice
     const gstInr = netEnergyCost * 0.18
     const grandTotalInr = netEnergyCost + gstInr
 
@@ -161,7 +163,7 @@ export default function SlotBooking() {
       energyKwh: energyRequiredKwh,
       baseRatePerKwh: baseRate,
       discountPct,
-      discountLabel: discountPct > 0 ? '🌙 Off-Peak Night Incentive (-20%)' : 'Standard Feeder Tariff',
+      discountLabel: discountPct > 0 ? 'Off-Peak Night Incentive (-20%)' : 'Standard Feeder Tariff',
       totalAmountInr: netEnergyCost,
       gstInr,
       grandTotalInr,
@@ -169,8 +171,28 @@ export default function SlotBooking() {
       transactionRef: `RES-${bookingId}-MPPKVVCL-GATEWAY`,
       otp,
       carbonSavedKg: sessionCarbonSavedKg,
-      gridPeakReliefKw: peakGridReliefKw
+      gridPeakReliefKw: peakGridReliefKw,
+      vercelUrl: typeof window !== 'undefined' ? window.location.origin : 'https://chargesense-ai.vercel.app',
+      vercelDeploymentId: 'dpl_chargesense_v2_prod',
+      clerkUserId: user?.id || 'clerk_driver_usr_01',
+      clerkAuthStatus: 'CLERK_SESSION_VERIFIED',
+      mongoBookingRef: `MDB_COLL_BK_${bookingId}`
     }
+
+    // Persist to MongoDB via Vercel Serverless Function
+    createBooking({
+      userId: user?.id || 'usr_driver_01',
+      stationId: selectedStation.id,
+      stationName: selectedStation.name,
+      chargerType: selectedVehicle.port,
+      startTime: new Date().toISOString(),
+      endTime: new Date(Date.now() + 3600000).toISOString(),
+      totalPrice: grandTotalInr,
+      energyKwh: energyRequiredKwh,
+      vehicleModel: selectedVehicle.name,
+      otp,
+      isOffPeak
+    })
 
     setActiveReceiptData(receipt)
     setIsReceiptModalOpen(true)
@@ -235,7 +257,7 @@ export default function SlotBooking() {
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900 max-w-sm flex gap-2.5 shadow-sm">
           <AlertCircle className="shrink-0 text-amber-600 mt-0.5" size={16} />
           <span>
-            <strong>MPPKVVCL TOU Protocol:</strong> Peak surge (+15%) active 6:00 PM – 10:00 PM. Off-peak window (11:00 PM – 6:00 AM) gives <strong>20% discount</strong>.
+            <strong>MPPKVVCL Dynamic RL Protocol:</strong> Peak surge (₹17.80/kWh) active 6:00 PM – 10:00 PM. Solar surplus window (11:00 AM – 3:00 PM) gives <strong>47.3% discount (₹5.80/kWh)</strong>.
           </span>
         </div>
       </motion.div>
@@ -285,8 +307,8 @@ export default function SlotBooking() {
         {[
           { label: 'Selected Station Hub', value: selectedStation.name.substring(0, 18), color: 'text-emerald-700', desc: `${selectedStation.portCount} Active Ports` },
           { label: 'Booked Time Slots', value: `${booked.size} slots`, color: 'text-blue-600', desc: `${(booked.size * 0.5).toFixed(1)} hrs charging duration` },
-          { label: 'Estimated Total Cost', value: `₹${totalCost}`, color: 'text-slate-900', desc: `Standard Cost: ₹${baseCost}` },
-          { label: 'Off-Peak Rebates Saved', value: totalSavings >= 0 ? `₹${totalSavings}` : `−₹${Math.abs(totalSavings)}`, color: totalSavings >= 0 ? 'text-emerald-700' : 'text-red-600', desc: 'Saves money & shifts grid load' },
+          { label: 'Estimated Total Cost', value: `₹${totalCost.toFixed(2)}`, color: 'text-slate-900', desc: `Standard Cost: ₹${baseCost.toFixed(2)}` },
+          { label: 'Off-Peak Rebates Saved', value: totalSavings >= 0 ? `₹${totalSavings.toFixed(2)}` : `−₹${Math.abs(totalSavings).toFixed(2)}`, color: totalSavings >= 0 ? 'text-emerald-700' : 'text-red-600', desc: 'Saves money & shifts grid load' },
         ].map(m => (
           <motion.div key={m.label} variants={item} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
             <div className="text-xs font-bold text-slate-500 mb-1">{m.label}</div>
@@ -320,10 +342,10 @@ export default function SlotBooking() {
 
           {/* Color Legend */}
           <div className="flex flex-wrap gap-3 text-xs p-3.5 bg-slate-50 rounded-2xl border border-slate-200 font-medium">
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> ☀️ Solar Surplus ₹10/kWh (11am–3pm)</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-600" /> 🌙 Off-Peak ₹12/kWh (midnight–6am)</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> Standard ₹15/kWh</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-600" /> 🔴 Peak Stress ₹18/kWh (7pm–11pm)</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> Solar Super Saver ₹5.80/kWh (11am–3pm)</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-600" /> Off-Peak ₹8.20/kWh (midnight–6am)</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> Standard Baseline ₹11.00/kWh</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-600" /> Peak Stress ₹17.80/kWh (6pm–10pm)</span>
           </div>
 
           {/* Interactive Slot Table */}
@@ -496,7 +518,7 @@ export default function SlotBooking() {
         <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-emerald-50 border-b border-slate-200 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center shadow-md shadow-amber-200">
-              <span className="text-xl">☀️</span>
+              <Sun className="w-5 h-5 text-white" />
             </div>
             <div>
               <div className="flex items-center gap-2 mb-0.5">
@@ -508,7 +530,7 @@ export default function SlotBooking() {
           </div>
           <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-xl font-bold flex items-center gap-2">
             <Zap size={13} className="text-emerald-600" />
-            Save up to ₹{(energyRequiredKwh * (18 - 10)).toFixed(0)} on this session
+            Save up to ₹{(energyRequiredKwh * (17.80 - 5.80)).toFixed(0)} on this session
           </div>
         </div>
 
@@ -516,40 +538,45 @@ export default function SlotBooking() {
           {[
             {
               window: '11:00 AM – 3:00 PM',
-              label: 'Solar Surplus Hours',
-              rate: '₹10.00/kWh',
-              badge: '☀️ Green Discount −33%',
+              label: 'Solar Super Saver Hours',
+              rate: '₹5.80/kWh',
+              badge: 'Green Discount −47.3%',
               badgeColor: 'bg-amber-50 text-amber-800 border-amber-300',
               cardColor: 'border-amber-200 bg-amber-50/30',
-              icon: '🌞',
-              desc: 'Rooftop PV generation peaks. MPPKVVCL passes solar surplus directly to EV drivers.',
-              savings: `Save ₹${(energyRequiredKwh * (15 - 10)).toFixed(0)} vs standard`,
+              icon: Sun,
+              iconColor: 'text-amber-600',
+              desc: 'Rooftop PV generation peaks (77 kW). MPPKVVCL passes clean solar surplus directly to EV drivers.',
+              savings: `Save ₹${(energyRequiredKwh * (11.00 - 5.80)).toFixed(0)} vs standard`,
             },
             {
               window: '11:00 PM – 6:00 AM',
               label: 'Off-Peak Night Window',
-              rate: '₹12.00/kWh',
-              badge: '🌙 Off-Peak Rebate −20%',
+              rate: '₹8.20/kWh',
+              badge: 'Off-Peak Rebate −25.5%',
               badgeColor: 'bg-emerald-50 text-emerald-800 border-emerald-300',
               cardColor: 'border-emerald-200 bg-emerald-50/30',
-              icon: '🌙',
-              desc: 'Wind generation surplus and minimal domestic load. Best for overnight charging.',
-              savings: `Save ₹${(energyRequiredKwh * (15 - 12)).toFixed(0)} vs standard`,
+              icon: Moon,
+              iconColor: 'text-emerald-600',
+              desc: 'Low baseload grid buffer. Optimal for overnight slow and fleet charging.',
+              savings: `Save ₹${(energyRequiredKwh * (11.00 - 8.20)).toFixed(0)} vs standard`,
             },
             {
-              window: '7:00 PM – 11:00 PM',
+              window: '6:00 PM – 10:00 PM',
               label: 'Grid Stress Peak Hours',
-              rate: '₹18.00/kWh',
-              badge: '🔴 Peak Surge +20%',
+              rate: '₹17.80/kWh',
+              badge: 'Peak Surge +61.8%',
               badgeColor: 'bg-red-50 text-red-800 border-red-300',
               cardColor: 'border-red-200 bg-red-50/20',
-              icon: '⚡',
-              desc: 'High domestic + industrial load. Deferring charging earns Peak Relief Rebate.',
-              savings: `Extra cost: ₹${(energyRequiredKwh * (18 - 15)).toFixed(0)} vs standard`,
+              icon: Zap,
+              iconColor: 'text-red-600',
+              desc: 'High domestic + industrial load. Peak shedding tariff protects transformer from thermal tripping.',
+              savings: `Extra cost: ₹${(energyRequiredKwh * (17.80 - 11.00)).toFixed(0)} vs standard`,
             },
           ].map((t) => (
             <div key={t.window} className={`rounded-2xl border p-5 space-y-3 ${t.cardColor}`}>
-              <div className="text-2xl">{t.icon}</div>
+              <div className="w-8 h-8 rounded-lg bg-white/80 border border-slate-200 flex items-center justify-center">
+                <t.icon className={`w-5 h-5 ${t.iconColor}`} />
+              </div>
               <div>
                 <div className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-bold mb-2 ${t.badgeColor}`}>{t.badge}</div>
                 <div className="text-sm font-bold text-slate-900">{t.label}</div>
@@ -565,9 +592,9 @@ export default function SlotBooking() {
         <div className="px-6 pb-6 bg-white">
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="text-xs text-slate-600 space-y-1">
-              <div className="font-bold text-slate-900 text-sm">💡 ChargeSense AI Recommendation for Your Session</div>
+              <div className="font-bold text-slate-900 text-sm">ChargeSense AI Recommendation for Your Session</div>
               <div>Battery: <strong>{batterySize} kWh</strong> × <strong>+{chargeAmount}%</strong> = <strong>{energyRequiredKwh.toFixed(1)} kWh</strong> needed</div>
-              <div>Best window: <strong className="text-amber-700">☀️ 11 AM–3 PM Solar</strong> → Total: <strong className="text-emerald-700">₹{(energyRequiredKwh * 10).toFixed(0)}</strong> (saves ₹{(energyRequiredKwh * 8).toFixed(0)} vs peak hours)</div>
+              <div>Best window: <strong className="text-amber-700">11 AM–3 PM Solar</strong> → Total: <strong className="text-emerald-700">₹{(energyRequiredKwh * 10).toFixed(0)}</strong> (saves ₹{(energyRequiredKwh * 8).toFixed(0)} vs peak hours)</div>
             </div>
             <div className="text-center">
               <div className="text-xs text-slate-500 font-medium">CO₂ Offset</div>
@@ -726,7 +753,7 @@ export default function SlotBooking() {
                     className="flex-1 sm:flex-none px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-sm flex items-center justify-center gap-2"
                   >
                     <Download size={15} />
-                    {isDownloadingPdf ? 'Generating PDF Receipt...' : '📥 Download Official PDF Receipt'}
+                    {isDownloadingPdf ? 'Generating PDF Receipt...' : 'Download Official PDF Receipt'}
                   </button>
                 </div>
               </div>

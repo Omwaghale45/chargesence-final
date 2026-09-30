@@ -244,7 +244,7 @@ export default function GridAnalytics() {
             {activeGuideTab === 'feeder' && (
               <div className="space-y-2.5">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  ⚡ Feeder Overloading & Transformer Thermal Stress
+                  Feeder Overloading & Transformer Thermal Stress
                 </h4>
                 <p className="text-slate-600 leading-relaxed">
                   MPPKVVCL substation transformer feeders have strict power headroom limits. Continuous loading above 80% causes extreme winding heat, accelerating internal paper insulation aging by <strong>up to 7.2x</strong>.
@@ -269,7 +269,7 @@ export default function GridAnalytics() {
             {activeGuideTab === 'gnn' && (
               <div className="space-y-2.5">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  🕸️ Graph Neural Network (GNN) Cascade Analysis
+                  Graph Neural Network (GNN) Cascade Analysis
                 </h4>
                 <p className="text-slate-600 leading-relaxed">
                   Substations form an interconnected network topology across Indore. When one feeder is overloaded, its voltage sags, forcing adjacent lines to absorb the load differential.
@@ -283,7 +283,7 @@ export default function GridAnalytics() {
             {activeGuideTab === 'harmonics' && (
               <div className="space-y-2.5">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  🔌 Power Quality: Non-linear Rectifier Harmonics
+                  Power Quality: Non-linear Rectifier Harmonics
                 </h4>
                 <p className="text-slate-600 leading-relaxed">
                   EV fast chargers use high-frequency power electronics that introduce non-linear current waveforms, causing Total Harmonic Distortion (THD) and transformer humming.
@@ -294,7 +294,7 @@ export default function GridAnalytics() {
             {activeGuideTab === 'duckcurve' && (
               <div className="space-y-2.5">
                 <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  ☀️ Solar Duck Curve & Malwa Plateau Alignment
+                  Solar Duck Curve & Malwa Plateau Alignment
                 </h4>
                 <p className="text-slate-600 leading-relaxed">
                   Indore receives strong solar irradiance. Midday EV charging absorbs excess solar output, whereas evening charging compounds grid peak strain.

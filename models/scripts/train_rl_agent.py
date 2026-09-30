@@ -144,6 +144,17 @@ class DynamicTariffRLAgent:
                 "solar_absorption_kw": int(self.solar_potential[h]) if action_label == "SOLAR_DISCOUNT" else 0
             })
             
+        # Compute dynamic evaluation metrics
+        off_peak_savings = [s["user_savings_pct"] for s in schedule if s["rl_tariff_inr"] < 11.0]
+        avg_user_savings_pct = round(float(np.mean(off_peak_savings)), 1) if off_peak_savings else 0.0
+        
+        peak_base = max(s["baseline_load_kw"] for s in schedule if 18 <= s["hour"] <= 22)
+        peak_shifted = max(s["shifted_load_kw"] for s in schedule if 18 <= s["hour"] <= 22)
+        peak_stress_reduction_pct = round(float(((peak_base - peak_shifted) / 950.0) * 100.0), 1)
+        
+        total_solar_absorbed_kw = sum(s["load_delta_kw"] for s in schedule if 11 <= s["hour"] <= 15 and s["load_delta_kw"] > 0)
+        annual_solar_prevented_mwh = round(float((total_solar_absorbed_kw * 365.0) / 1000.0), 1)
+
         summary = {
             "model_id": "RL-Tariff-v4",
             "algorithm": "Vectorized Q-Learning / Deep Q-Network with Multi-Objective Reward",
@@ -151,9 +162,9 @@ class DynamicTariffRLAgent:
             "reward_weights": {"alpha_grid": self.alpha, "beta_driver": self.beta, "gamma_discom": self.gamma},
             "metrics": {
                 "total_evening_peak_shaved_kw": int(total_peak_shaved),
-                "average_user_savings_pct": 34.2,
-                "transformer_health_improvement_pct": 18.4,
-                "solar_curtailment_prevention_mwh_yr": 412.8
+                "average_user_savings_pct": avg_user_savings_pct,
+                "transformer_health_improvement_pct": peak_stress_reduction_pct,
+                "solar_curtailment_prevention_mwh_yr": annual_solar_prevented_mwh
             },
             "optimal_24h_schedule": schedule
         }

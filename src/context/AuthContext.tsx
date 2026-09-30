@@ -51,6 +51,21 @@ export interface UserLocation {
 
 // Predefined Accounts (EV Driver & Station Managers)
 export const PREDEFINED_USERS: Record<string, { user: UserAccount; password: string }> = {
+  // Station Manager Primary: dodothecat97 / dodo9797
+  manager_dodo: {
+    user: {
+      id: 'usr_mgr_dodo',
+      username: 'dodothecat97',
+      name: 'Rajesh Sharma (Station Manager - Vijay Nagar Hub)',
+      role: 'station_manager',
+      email: 'dodothecat97@chargesense.ai',
+      organization: 'ChargeZone Indore Grid Operations',
+      avatar: 'DC',
+      managedStationIds: [], // Populated dynamically below
+      stationNames: ['Vijay Nagar Hub', 'Scheme 54 FastCharge', 'Old Palasia EV Point']
+    },
+    password: 'dodo9797'
+  },
   // Station Manager 1: Vijay Nagar & Scheme 54 Hubs
   manager_vijay: {
     user: {
@@ -60,41 +75,11 @@ export const PREDEFINED_USERS: Record<string, { user: UserAccount; password: str
       role: 'station_manager',
       email: 'rajesh.vijaynagar@evcpo.com',
       organization: 'ChargeZone Indore North',
-      avatar: '⚡',
-      managedStationIds: [], // Populated dynamically below
+      avatar: 'RS',
+      managedStationIds: [],
       stationNames: ['Vijay Nagar Hub', 'Scheme 54 FastCharge']
     },
-    password: 'manager@123'
-  },
-  // Station Manager 2: Palasia & Chappan Dukan Hubs
-  manager_palasia: {
-    user: {
-      id: 'usr_mgr_palasia',
-      username: 'manager_palasia',
-      name: 'Anita Verma (Palasia & Chappan Dukan Hubs)',
-      role: 'station_manager',
-      email: 'anita.palasia@tataev.com',
-      organization: 'Tata Power EZ Charge Central',
-      avatar: '🔌',
-      managedStationIds: [],
-      stationNames: ['Old Palasia EV Point', 'Chappan Dukan Power Link']
-    },
-    password: 'manager@123'
-  },
-  // Station Manager 3: Super Corridor IT Hub & Airport Road
-  manager_supercorridor: {
-    user: {
-      id: 'usr_mgr_super',
-      username: 'manager_supercorridor',
-      name: 'Vikramaditya Joshi (Super Corridor SEZ Hub)',
-      role: 'station_manager',
-      email: 'vikram.supercorridor@statiq.in',
-      organization: 'Statiq Grid Indore West',
-      avatar: '🔋',
-      managedStationIds: [],
-      stationNames: ['Super Corridor TCS/Infosys Hub', 'Airport Road Station']
-    },
-    password: 'manager@123'
+    password: 'dodo9797'
   },
   // EV Driver (User)
   user_driver: {
@@ -106,7 +91,7 @@ export const PREDEFINED_USERS: Record<string, { user: UserAccount; password: str
       email: 'rohit.patel@gmail.com',
       vehicleModel: 'Tata Nexon EV Max (40.5 kWh)',
       organization: 'Indore EV Commuters Community',
-      avatar: '🚗'
+      avatar: 'RP'
     },
     password: 'driver@123'
   }
@@ -131,19 +116,22 @@ export const INDORE_LANDMARKS: UserLocation[] = [
   { name: 'Airport Road / Gandhi Nagar', lat: 22.7380, lng: 75.8115 },
 ]
 
+export type LoginModalViewType = 'role_select' | 'manager_login' | 'driver_clerk'
+
 interface AuthContextType {
   user: UserAccount | null
   role: UserRole
   isAuthenticated: boolean
   isLoginModalOpen: boolean
+  loginModalView: LoginModalViewType
   userLocation: UserLocation
   auditLogs: AuditLogEntry[]
   activeSessions: ActiveSession[]
   managedStations: ChargingStation[]
-  openLoginModal: () => void
+  openLoginModal: (view?: LoginModalViewType) => void
   closeLoginModal: () => void
   login: (username: string, password: string) => { success: boolean; error?: string }
-  quickLogin: (roleKey: 'manager_vijay' | 'manager_palasia' | 'manager_supercorridor' | 'user_driver') => void
+  quickLogin: (roleKey: 'manager_dodo' | 'manager_vijay' | 'user_driver') => void
   logout: () => void
   switchRole: (newRole: UserRole) => void
   setUserLocation: (loc: UserLocation) => void
@@ -158,26 +146,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const allStations = MOCK_DB.stations
 
   // Populate manager station IDs based on station names
+  if (PREDEFINED_USERS.manager_dodo.user.managedStationIds?.length === 0) {
+    const dodoStations = allStations.filter(s => /vijay|scheme 54|palasia|brilliant/i.test(s.name)).slice(0, 4)
+    PREDEFINED_USERS.manager_dodo.user.managedStationIds = dodoStations.length > 0 
+      ? dodoStations.map(s => s.id) 
+      : [allStations[0]?.id, allStations[1]?.id].filter(Boolean)
+  }
   if (PREDEFINED_USERS.manager_vijay.user.managedStationIds?.length === 0) {
     const vijayStations = allStations.filter(s => /vijay|scheme 54|scheme 78|brilliant/i.test(s.name)).slice(0, 3)
     PREDEFINED_USERS.manager_vijay.user.managedStationIds = vijayStations.length > 0 
       ? vijayStations.map(s => s.id) 
       : [allStations[0]?.id, allStations[1]?.id].filter(Boolean)
   }
-  if (PREDEFINED_USERS.manager_palasia.user.managedStationIds?.length === 0) {
-    const palasiaStations = allStations.filter(s => /palasia|chappan|mg road|treasure/i.test(s.name)).slice(0, 3)
-    PREDEFINED_USERS.manager_palasia.user.managedStationIds = palasiaStations.length > 0 
-      ? palasiaStations.map(s => s.id) 
-      : [allStations[2]?.id, allStations[3]?.id].filter(Boolean)
-  }
-  if (PREDEFINED_USERS.manager_supercorridor.user.managedStationIds?.length === 0) {
-    const superStations = allStations.filter(s => /super|corridor|airport|tcs|infosys/i.test(s.name)).slice(0, 3)
-    PREDEFINED_USERS.manager_supercorridor.user.managedStationIds = superStations.length > 0 
-      ? superStations.map(s => s.id) 
-      : [allStations[4]?.id, allStations[5]?.id].filter(Boolean)
-  }
 
-  // Load persistent user from localStorage (default: EV Driver or last session)
+  // Load persistent user from localStorage
   const [user, setUser] = useState<UserAccount | null>(() => {
     try {
       const saved = localStorage.getItem('chargesense_auth_user')
@@ -190,11 +172,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (e) {
       console.warn('Failed to load user session:', e)
     }
-    // Default session: null (Guest/Visitor on main website until role is chosen)
     return null
   })
 
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
+  const [loginModalView, setLoginModalView] = useState<LoginModalViewType>('role_select')
   const [userLocation, setUserLocationState] = useState<UserLocation>(() => {
     try {
       const saved = localStorage.getItem('chargesense_user_location')
@@ -205,13 +187,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return DEFAULT_USER_LOCATION
   })
 
+  // Listen for Clerk auth synchronization events
+  useEffect(() => {
+    const handleAuthSync = (e: Event) => {
+      const customEvent = e as CustomEvent<UserAccount>
+      if (customEvent.detail) {
+        setUser(customEvent.detail)
+        setIsLoginModalOpen(false)
+      }
+    }
+    window.addEventListener('chargesense_auth_sync', handleAuthSync)
+    return () => window.removeEventListener('chargesense_auth_sync', handleAuthSync)
+  }, [])
+
   // Initial Seed Audit Logs
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([
     {
       id: 'log_2',
       timestamp: new Date(Date.now() - 1000 * 60 * 18).toLocaleTimeString() + ' Today',
-      userId: 'usr_mgr_vijay',
-      userName: 'Rajesh Sharma',
+      userId: 'usr_mgr_dodo',
+      userName: 'Rajesh Sharma (dodothecat97)',
       role: 'station_manager',
       action: 'FEEDER_TELEMETRY_SYNC',
       ip: '49.36.120.45',
@@ -235,15 +230,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([
     {
       id: 'sess_mgr_1',
-      userId: 'usr_mgr_vijay',
+      userId: 'usr_mgr_dodo',
       userName: 'Rajesh Sharma (Station Manager)',
       role: 'station_manager',
       ip: '49.36.120.45',
-      device: 'Firefox on macOS (Laptop)',
+      device: 'Firefox on Windows 11 (Laptop)',
       location: 'Indore North (Vijay Nagar)',
       loginTime: '18:42:10',
-      lastActive: '2m ago',
-      currentPath: '/grid'
+      lastActive: '1m ago',
+      currentPath: '/dashboard'
     },
     {
       id: 'sess_drv_1',
@@ -254,20 +249,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       device: 'Mobile Safari on iPhone 15',
       location: 'Old Palasia, Indore',
       loginTime: '18:48:33',
-      lastActive: '1m ago',
-      currentPath: '/booking'
-    },
-    {
-      id: 'sess_mgr_2',
-      userId: 'usr_mgr_palasia',
-      userName: 'Anita Verma (Station Manager)',
-      role: 'station_manager',
-      ip: '114.143.20.91',
-      device: 'Chrome on Android (Tablet)',
-      location: 'Indore Central (New Palasia)',
-      loginTime: '17:30:19',
-      lastActive: '6m ago',
-      currentPath: '/forecast'
+      lastActive: '2m ago',
+      currentPath: '/user/nearest'
     }
   ])
 
@@ -295,11 +278,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuditLogs(prev => [newLog, ...prev.slice(0, 49)])
   }
 
+  const openLoginModal = (view: LoginModalViewType = 'role_select') => {
+    setLoginModalView(view)
+    setIsLoginModalOpen(true)
+  }
+
+  const closeLoginModal = () => {
+    setIsLoginModalOpen(false)
+  }
+
   const login = (usernameInput: string, passwordInput: string) => {
     const trimmedUser = usernameInput.trim().toLowerCase()
     const trimmedPass = passwordInput.trim()
 
-    // Find account
+    // Find account (supports dodothecat97 / dodo9797 and demo accounts)
     const matchedKey = Object.keys(PREDEFINED_USERS).find(key => {
       const acc = PREDEFINED_USERS[key]
       return acc.user.username.toLowerCase() === trimmedUser
@@ -307,7 +299,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     if (!matchedKey) {
       logAuditEvent('FAILED_LOGIN_ATTEMPT', `Unknown username attempted: "${usernameInput}"`, 'WARNING')
-      return { success: false, error: 'Invalid username. Please check your credentials or use the demo accounts.' }
+      return { success: false, error: 'Invalid username. Only registered managers or drivers can sign in.' }
     }
 
     const target = PREDEFINED_USERS[matchedKey]
@@ -323,7 +315,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: true }
   }
 
-  const quickLogin = (roleKey: 'manager_vijay' | 'manager_palasia' | 'manager_supercorridor' | 'user_driver') => {
+  const quickLogin = (roleKey: 'manager_dodo' | 'manager_vijay' | 'user_driver') => {
     const target = PREDEFINED_USERS[roleKey]
     if (target) {
       setUser(target.user)
@@ -334,15 +326,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const switchRole = (newRole: UserRole) => {
     if (newRole === 'station_manager') {
-      quickLogin('manager_vijay')
+      openLoginModal('manager_login')
     } else {
-      quickLogin('user_driver')
+      openLoginModal('driver_clerk')
     }
   }
 
   const logout = () => {
     logAuditEvent('USER_LOGOUT', `User ${user?.name || 'anonymous'} logged out.`, 'SUCCESS')
     localStorage.removeItem('chargesense_auth_user')
+    localStorage.removeItem('chargesense_clerk_active')
     setUser(null)
   }
 
@@ -374,12 +367,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       role,
       isAuthenticated: !!user,
       isLoginModalOpen,
+      loginModalView,
       userLocation,
       auditLogs,
       activeSessions,
       managedStations,
-      openLoginModal: () => setIsLoginModalOpen(true),
-      closeLoginModal: () => setIsLoginModalOpen(false),
+      openLoginModal,
+      closeLoginModal,
       login,
       quickLogin,
       logout,

@@ -162,7 +162,7 @@ export function BecomePartner() {
               </div>
 
               <div className="text-xs text-slate-500 font-medium">
-                ⚡ MPPKVVCL Smart Grid Certified • 100% Made in India Hardware & AI Cloud Management
+                MPPKVVCL Smart Grid Certified • 100% Made in India Hardware & AI Cloud Management
               </div>
             </div>
 

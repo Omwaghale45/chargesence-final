@@ -83,7 +83,7 @@ export default function Dashboard() {
                 ? 'bg-purple-50 text-purple-700 border-purple-200' 
                 : 'bg-emerald-50 text-emerald-700 border-emerald-200'
             }`}>
-              {isManager ? '⚡ Station Manager Operations Hub' : '🛡️ Discom Master Grid Dashboard'}
+              {isManager ? 'Station Manager Operations Hub' : 'Discom Master Grid Dashboard'}
             </span>
             <span className="text-xs text-slate-500 font-medium">Logged in as {user?.name}</span>
           </div>
@@ -166,7 +166,7 @@ export default function Dashboard() {
                           : 'bg-red-50 text-red-700 border border-red-200'
                       }`}
                     >
-                      {isOnline ? '🟢 Live Online' : '🔴 Maintenance'}
+                      {isOnline ? 'Live Online' : 'Maintenance'}
                     </button>
                   </div>
 

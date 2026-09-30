@@ -8,21 +8,21 @@
     "gamma_discom": 0.2
   },
   "metrics": {
-    "total_evening_peak_shaved_kw": 740,
-    "average_user_savings_pct": 34.2,
-    "transformer_health_improvement_pct": 18.4,
-    "solar_curtailment_prevention_mwh_yr": 412.8
+    "total_evening_peak_shaved_kw": 925,
+    "average_user_savings_pct": 33.9,
+    "transformer_health_improvement_pct": 19.5,
+    "solar_curtailment_prevention_mwh_yr": 292.0
   },
   "optimal_24h_schedule": [
     {
       "hour": 0,
       "time_label": "00:00",
       "baseline_load_kw": 320,
-      "shifted_load_kw": 400,
-      "load_delta_kw": 80,
-      "rl_tariff_inr": 8.2,
-      "action_type": "SOLAR_DISCOUNT",
-      "user_savings_pct": 25.5,
+      "shifted_load_kw": 320,
+      "load_delta_kw": 0,
+      "rl_tariff_inr": 11.0,
+      "action_type": "STANDARD",
+      "user_savings_pct": 0,
       "solar_absorption_kw": 0
     },
     {
@@ -40,11 +40,11 @@
       "hour": 2,
       "time_label": "02:00",
       "baseline_load_kw": 260,
-      "shifted_load_kw": 340,
-      "load_delta_kw": 80,
-      "rl_tariff_inr": 8.2,
-      "action_type": "SOLAR_DISCOUNT",
-      "user_savings_pct": 25.5,
+      "shifted_load_kw": 260,
+      "load_delta_kw": 0,
+      "rl_tariff_inr": 11.0,
+      "action_type": "STANDARD",
+      "user_savings_pct": 0,
       "solar_absorption_kw": 0
     },
     {
@@ -62,11 +62,11 @@
       "hour": 4,
       "time_label": "04:00",
       "baseline_load_kw": 270,
-      "shifted_load_kw": 210,
-      "load_delta_kw": -60,
-      "rl_tariff_inr": 13.5,
-      "action_type": "PEAK_SURGE",
-      "user_savings_pct": 0,
+      "shifted_load_kw": 350,
+      "load_delta_kw": 80,
+      "rl_tariff_inr": 8.2,
+      "action_type": "SOLAR_DISCOUNT",
+      "user_savings_pct": 25.5,
       "solar_absorption_kw": 0
     },
     {
@@ -84,12 +84,12 @@
       "hour": 6,
       "time_label": "06:00",
       "baseline_load_kw": 480,
-      "shifted_load_kw": 560,
-      "load_delta_kw": 80,
-      "rl_tariff_inr": 8.2,
-      "action_type": "SOLAR_DISCOUNT",
-      "user_savings_pct": 25.5,
-      "solar_absorption_kw": 60
+      "shifted_load_kw": 480,
+      "load_delta_kw": 0,
+      "rl_tariff_inr": 11.0,
+      "action_type": "STANDARD",
+      "user_savings_pct": 0,
+      "solar_absorption_kw": 0
     },
     {
       "hour": 7,
@@ -106,10 +106,10 @@
       "hour": 8,
       "time_label": "08:00",
       "baseline_load_kw": 620,
-      "shifted_load_kw": 560,
-      "load_delta_kw": -60,
-      "rl_tariff_inr": 13.5,
-      "action_type": "PEAK_SURGE",
+      "shifted_load_kw": 620,
+      "load_delta_kw": 0,
+      "rl_tariff_inr": 11.0,
+      "action_type": "STANDARD",
       "user_savings_pct": 0,
       "solar_absorption_kw": 0
     },
@@ -128,12 +128,12 @@
       "hour": 10,
       "time_label": "10:00",
       "baseline_load_kw": 660,
-      "shifted_load_kw": 600,
-      "load_delta_kw": -60,
-      "rl_tariff_inr": 13.5,
-      "action_type": "PEAK_SURGE",
-      "user_savings_pct": 0,
-      "solar_absorption_kw": 0
+      "shifted_load_kw": 740,
+      "load_delta_kw": 80,
+      "rl_tariff_inr": 8.2,
+      "action_type": "SOLAR_DISCOUNT",
+      "user_savings_pct": 25.5,
+      "solar_absorption_kw": 620
     },
     {
       "hour": 11,
@@ -205,12 +205,12 @@
       "hour": 17,
       "time_label": "17:00",
       "baseline_load_kw": 740,
-      "shifted_load_kw": 820,
-      "load_delta_kw": 80,
-      "rl_tariff_inr": 8.2,
-      "action_type": "SOLAR_DISCOUNT",
-      "user_savings_pct": 25.5,
-      "solar_absorption_kw": 70
+      "shifted_load_kw": 740,
+      "load_delta_kw": 0,
+      "rl_tariff_inr": 11.0,
+      "action_type": "STANDARD",
+      "user_savings_pct": 0,
+      "solar_absorption_kw": 0
     },
     {
       "hour": 18,
@@ -260,10 +260,10 @@
       "hour": 22,
       "time_label": "22:00",
       "baseline_load_kw": 540,
-      "shifted_load_kw": 540,
-      "load_delta_kw": 0,
-      "rl_tariff_inr": 11.0,
-      "action_type": "STANDARD",
+      "shifted_load_kw": 355,
+      "load_delta_kw": -185,
+      "rl_tariff_inr": 17.8,
+      "action_type": "PEAK_SURGE",
       "user_savings_pct": 0,
       "solar_absorption_kw": 0
     },

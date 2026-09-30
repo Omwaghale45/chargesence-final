@@ -332,7 +332,7 @@ Provide 3 tailored action steps (under 100 words total) focused on charger densi
             <h3 className="font-bold text-slate-900 text-base">
               {isManager ? 'Owned Station Zone Readiness Index' : 'Indore Area Readiness Index'}
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">Click ✨ AI Advice for personalized remediation steps</p>
+            <p className="text-xs text-slate-500 mt-0.5">Click AI Advice for personalized remediation steps</p>
           </div>
           <div className="relative w-56 sm:w-64">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -380,7 +380,7 @@ Provide 3 tailored action steps (under 100 words total) focused on charger densi
                       onClick={() => handleAIRecommendations(zone)}
                       className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold rounded-xl border border-emerald-200 transition-all shadow-sm"
                     >
-                      {activeZoneId === zone.id ? 'Hide Advice' : '✨ AI Advice'}
+                      {activeZoneId === zone.id ? 'Hide Advice' : 'AI Advice'}
                     </button>
                   </td>
                 </tr>

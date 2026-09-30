@@ -1,4 +1,4 @@
-import { ShieldCheck, Cpu, Zap, Award, Globe, Users, CheckCircle2, ArrowRight } from 'lucide-react'
+import { ShieldCheck, Cpu, Zap, Award, Globe, Users, CheckCircle2, ArrowRight, Sun, Network } from 'lucide-react'
 
 export function AboutChargeSense() {
   return (
@@ -24,12 +24,12 @@ export function AboutChargeSense() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="p-8 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between">
             <div>
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl mb-6">
-                ⚡
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-6">
+                <Zap className="w-6 h-6 text-emerald-600" />
               </div>
               <h3 className="text-xl font-bold text-slate-900 font-space">AI Dynamic Scheduling</h3>
               <p className="text-slate-600 text-xs sm:text-sm mt-3 leading-relaxed">
-                Physics-Informed Neural Networks (PINN) and Reinforcement Learning (SAC) algorithms forecast transformer strain and distribute charging loads away from peak hours.
+                Physics-Informed Neural Networks (PINN) and Reinforcement Learning (SAC/DQN) algorithms forecast transformer strain and distribute charging loads away from peak hours.
               </p>
             </div>
             <span className="text-xs text-emerald-700 font-bold mt-6">45% Peak Load Reduction</span>
@@ -37,8 +37,8 @@ export function AboutChargeSense() {
 
           <div className="p-8 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between">
             <div>
-              <div className="w-12 h-12 rounded-2xl bg-cyan-50 text-cyan-600 flex items-center justify-center text-2xl mb-6">
-                ☀️
+              <div className="w-12 h-12 rounded-2xl bg-cyan-50 text-cyan-600 flex items-center justify-center mb-6">
+                <Sun className="w-6 h-6 text-cyan-600" />
               </div>
               <h3 className="text-xl font-bold text-slate-900 font-space">Solar-Grid Synergy</h3>
               <p className="text-slate-600 text-xs sm:text-sm mt-3 leading-relaxed">
@@ -50,15 +50,15 @@ export function AboutChargeSense() {
 
           <div className="p-8 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between">
             <div>
-              <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center text-2xl mb-6">
-                🔄
+              <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center mb-6">
+                <Network className="w-6 h-6 text-purple-600" />
               </div>
-              <h3 className="text-xl font-bold text-slate-900 font-space">Safe V2G Monetization</h3>
+              <h3 className="text-xl font-bold text-slate-900 font-space">GNN Station Placement</h3>
               <p className="text-slate-600 text-xs sm:text-sm mt-3 leading-relaxed">
-                Enables two-way Vehicle-to-Grid energy discharge with battery electro-thermal degradation guards, earning fleet drivers ₹4,200/mo extra income safely.
+                Graph Neural Networks optimize EV charging station locations across urban grid topologies, balancing high traffic catchment with transformer headroom safety.
               </p>
             </div>
-            <span className="text-xs text-purple-700 font-bold mt-6">&lt; 1.2% Battery Wear</span>
+            <span className="text-xs text-purple-700 font-bold mt-6">Zero Feeder Overloads</span>
           </div>
         </div>
 

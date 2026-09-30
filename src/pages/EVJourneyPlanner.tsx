@@ -564,7 +564,7 @@ export default function EVJourneyPlanner() {
                           {wp.name}
                           {wp.hasCharger && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              ⚡ Fast Charger Available
+                              Fast Charger Available
                             </span>
                           )}
                         </div>

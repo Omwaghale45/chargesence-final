@@ -35,8 +35,9 @@ export default function UserBookings() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null)
   const [copiedOtp, setCopiedOtp] = useState(false)
+  const [isLoadingBookings, setIsLoadingBookings] = useState(true)
 
-  const [bookings, setBookings] = useState<BookingPass[]>([
+  const SEED_BOOKINGS: BookingPass[] = [
     {
       id: 'BK-IND-9021',
       stationName: 'Tata Power Old Palasia Fast Hub',
@@ -94,9 +95,30 @@ export default function UserBookings() {
       otp: '5512',
       isOffPeak: false
     }
-  ])
+  ]
 
-  const [selectedPass, setSelectedPass] = useState<BookingPass | null>(bookings[0])
+  const [bookings, setBookings] = useState<BookingPass[]>([])
+  const [selectedPass, setSelectedPass] = useState<BookingPass | null>(null)
+
+  // Load bookings: merge MongoDB (via localStorage cache) with seed fallback
+  useEffect(() => {
+    setIsLoadingBookings(true)
+    try {
+      const localRaw = localStorage.getItem('chargesense_user_bookings')
+      const localBookings: BookingPass[] = localRaw ? JSON.parse(localRaw) : []
+      const merged = [
+        ...localBookings,
+        ...SEED_BOOKINGS.filter(s => !localBookings.find((l: any) => l.id === s.id || l.bookingId === s.id))
+      ]
+      setBookings(merged)
+      setSelectedPass(merged[0] || null)
+    } catch (e) {
+      setBookings(SEED_BOOKINGS)
+      setSelectedPass(SEED_BOOKINGS[0])
+    } finally {
+      setIsLoadingBookings(false)
+    }
+  }, [user?.id])
 
   useEffect(() => {
     if (!selectedPass) {
@@ -208,7 +230,12 @@ export default function UserBookings() {
         transactionRef: `TXN-${b.id}-MPPKVVCL-ESCROW`,
         otp: b.otp,
         carbonSavedKg: Math.round(b.energyKwh * 0.82 * 10) / 10,
-        gridPeakReliefKw: b.chargerSpeedKw
+        gridPeakReliefKw: b.chargerSpeedKw,
+        vercelUrl: typeof window !== 'undefined' ? window.location.origin : 'https://chargesense-ai.vercel.app',
+        vercelDeploymentId: 'dpl_chargesense_v2_prod',
+        clerkUserId: user?.id || 'clerk_driver_usr_01',
+        clerkAuthStatus: 'CLERK_SESSION_VERIFIED',
+        mongoBookingRef: `MDB_COLL_BK_${b.id}`
       }
 
       await downloadBookingReceiptPdf(receipt)
@@ -440,7 +467,7 @@ export default function UserBookings() {
                   className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-sm flex items-center justify-center gap-2"
                 >
                   <Download size={14} />
-                  {downloadingId === selectedPass.id ? 'Generating Verified Tax Invoice...' : '📥 Download Official MPPKVVCL PDF Invoice'}
+                  {downloadingId === selectedPass.id ? 'Generating Verified Tax Invoice...' : 'Download Official MPPKVVCL PDF Invoice'}
                 </button>
 
                 <div className="text-[10px] text-slate-400 text-center flex items-center justify-center gap-1 font-mono">

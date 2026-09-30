@@ -344,7 +344,7 @@ export default function ManagerEcochargerROI() {
                 </div>
 
                 <span className={`ml-2 text-[10px] px-2 py-0.5 rounded-full font-bold border shrink-0 ${station.status === 'online' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-                  {station.status === 'online' ? '● Online' : '⚙ Maintenance'}
+                  {station.status === 'online' ? 'Online' : 'Maintenance'}
                 </span>
 
                 <div className="text-slate-400 shrink-0">
@@ -458,8 +458,8 @@ export default function ManagerEcochargerROI() {
             <div className="space-y-2">
               <div className="flex gap-2">
                 {[
-                  { label: '☀️ Rooftop Solar (+13%)', val: hasSolar, set: setHasSolar },
-                  { label: '⚡ V2G Grid Feed', val: hasV2G, set: setHasV2G },
+                  { label: 'Rooftop Solar (+13%)', val: hasSolar, set: setHasSolar },
+                  { label: 'BESS Battery Buffer (+10%)', val: hasV2G, set: setHasV2G },
                 ].map(t => (
                   <button
                     key={t.label}

@@ -200,13 +200,13 @@ export default function LandingPage() {
     }
   }, [rotationSpeed, stationDensity])
 
-  const quickEnter = (targetRole: 'user' | 'station_manager') => {
+  const handleOpenAuth = (targetRole: 'user' | 'station_manager' | 'select') => {
     if (targetRole === 'user') {
-      quickLogin('user_driver')
-      navigate('/user/nearest')
+      openLoginModal('driver_clerk')
+    } else if (targetRole === 'station_manager') {
+      openLoginModal('manager_login')
     } else {
-      quickLogin('manager_vijay')
-      navigate('/dashboard')
+      openLoginModal('role_select')
     }
   }
 
@@ -238,7 +238,6 @@ export default function LandingPage() {
               { label: 'EV Guides', href: '/guides', Icon: BookOpen },
               { label: 'Ecopass Card', href: '/pass', Icon: CreditCard },
               { label: 'Web Stories', href: '/stories', Icon: Sparkles },
-              { label: 'AI Models & Research', href: '/models', Icon: Brain },
             ].map(item => (
               <Link
                 key={item.label}
@@ -272,7 +271,6 @@ export default function LandingPage() {
             { label: 'EV Guides', href: '/guides', Icon: BookOpen },
             { label: 'Ecopass Card', href: '/pass', Icon: CreditCard },
             { label: 'Web Stories', href: '/stories', Icon: Sparkles },
-            { label: 'AI Models & Research', href: '/models', Icon: Brain },
           ].map(item => (
             <Link
               key={item.label}
@@ -730,8 +728,8 @@ export default function LandingPage() {
               </div>
 
               <button
-                onClick={() => quickEnter('user')}
-                className="mt-8 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20"
+                onClick={() => handleOpenAuth('user')}
+                className="mt-8 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer"
               >
                 <span>Enter Driver Portal</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -765,8 +763,8 @@ export default function LandingPage() {
               </div>
 
               <button
-                onClick={() => quickEnter('station_manager')}
-                className="mt-8 w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-purple-500/20"
+                onClick={() => handleOpenAuth('station_manager')}
+                className="mt-8 w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-purple-500/20 cursor-pointer"
               >
                 <span>Enter Manager Hub</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -823,9 +821,9 @@ export default function LandingPage() {
             <div className="space-y-2.5">
               <div className="text-slate-900 font-bold text-xs uppercase tracking-wider">Role Portals</div>
               <ul className="space-y-1.5">
-                <li><button onClick={() => quickEnter('user')} className="hover:text-emerald-600 text-left">EV Driver View</button></li>
-                <li><button onClick={() => quickEnter('station_manager')} className="hover:text-emerald-600 text-left">Station Manager</button></li>
-                <li><button onClick={() => openLoginModal()} className="hover:text-emerald-600 text-left">Switch Role</button></li>
+                <li><button onClick={() => handleOpenAuth('user')} className="hover:text-emerald-600 text-left cursor-pointer">EV Driver View</button></li>
+                <li><button onClick={() => handleOpenAuth('station_manager')} className="hover:text-emerald-600 text-left cursor-pointer">Station Manager</button></li>
+                <li><button onClick={() => handleOpenAuth('select')} className="hover:text-emerald-600 text-left cursor-pointer">Switch Role</button></li>
               </ul>
             </div>
 
