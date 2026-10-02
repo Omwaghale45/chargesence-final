@@ -87,8 +87,10 @@ export default function SlotBooking() {
   const [modalQrDataUrl, setModalQrDataUrl] = useState<string | null>(null)
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false)
 
+  // Battery config: energy needed for the session (for planning display only)
   const energyRequiredKwh = (batterySize * chargeAmount) / 100
   const estimatedHours = Number((energyRequiredKwh / (chargerPower || 50)).toFixed(1))
+  // Single-session rate estimates (for the planning readout panel)
   const estimatedCostNormal = energyRequiredKwh * 11.00
   const estimatedCostOffPeak = energyRequiredKwh * 5.80
   const estimatedCostPeak = energyRequiredKwh * 17.80
@@ -106,19 +108,25 @@ export default function SlotBooking() {
   }
 
   const bookedSlots = Array.from(booked)
-  const totalCost = bookedSlots.reduce((s, key) => {
+
+  // Each booked slot = chargerPower kW × 1 hour × that slot's tariff rate (₹/kWh)
+  // This is the correct model: booking a slot reserves 1 hour of charging at chargerPower kW
+  const slotEnergyCostDetails = bookedSlots.map(key => {
     const [d, h] = key.split('-').map(Number)
-    return s + (getSlotStatus(h, d)?.price || 11.00)
-  }, 0)
-  
-  const baseCost = bookedSlots.length * 11.00
+    const slotInfo = getSlotStatus(h, d)
+    const energyKwh = chargerPower * 1 // 1 hour slot
+    const cost = energyKwh * (slotInfo?.price || 11.00)
+    return { key, h, d, energyKwh, tariff: slotInfo?.price || 11.00, cost, status: slotInfo?.status }
+  })
+
+  const totalSlotEnergyKwh = slotEnergyCostDetails.reduce((s, d) => s + d.energyKwh, 0)
+  const totalCost = slotEnergyCostDetails.reduce((s, d) => s + d.cost, 0)
+  const baseCost = bookedSlots.length * chargerPower * 11.00 // baseline at standard tariff
   const totalSavings = baseCost - totalCost
-  
-  const offPeakSlotsBookedCount = bookedSlots.filter(key => {
-    const [d, h] = key.split('-').map(Number)
-    const st = getSlotStatus(h, d).status
-    return st === 'solar' || st === 'discount'
-  }).length
+
+  const offPeakSlotsBookedCount = slotEnergyCostDetails.filter(
+    d => d.status === 'solar' || d.status === 'discount'
+  ).length
 
   const handleVehicleSelect = (v: typeof POPULAR_VEHICLES[0]) => {
     setSelectedVehicle(v)
@@ -132,10 +140,13 @@ export default function SlotBooking() {
     const otp = `${Math.floor(1000 + Math.random() * 9000)}`
 
     const isOffPeak = offPeakSlotsBookedCount > 0
-    const discountPct = isOffPeak ? 47.3 : 0
+    // Each booked slot is chargerPower kW × 1 hour
+    // totalCost already accumulates each slot's energy cost correctly
+    const actualEnergyKwh = bookedSlots.length > 0 ? totalSlotEnergyKwh : energyRequiredKwh
+    const netEnergyCost = bookedSlots.length > 0 ? totalCost : energyRequiredKwh * 11.00
+    const avgTariff = actualEnergyKwh > 0 ? netEnergyCost / actualEnergyKwh : 11.00
+    const discountPct = avgTariff < 11.00 ? Math.round((1 - avgTariff / 11.00) * 100 * 10) / 10 : 0
     const baseRate = 11.00
-    const avgSlotPrice = bookedSlots.length > 0 ? totalCost / bookedSlots.length : 5.80
-    const netEnergyCost = energyRequiredKwh * avgSlotPrice
     const gstInr = netEnergyCost * 0.18
     const grandTotalInr = netEnergyCost + gstInr
 
@@ -160,10 +171,10 @@ export default function SlotBooking() {
       stationPincode: pinObj?.pincode || '452001',
       date: 'Today, 28 Aug 2026',
       timeSlot: bookedSlots.length > 0 ? `${bookedSlots.map(s => `${s.split('-')[1]}:00`).join(', ')}` : '21:30 - 22:30 (Off-Peak)',
-      energyKwh: energyRequiredKwh,
+      energyKwh: actualEnergyKwh,
       baseRatePerKwh: baseRate,
       discountPct,
-      discountLabel: discountPct > 0 ? 'Off-Peak Night Incentive (-20%)' : 'Standard Feeder Tariff',
+      discountLabel: discountPct > 0 ? `Off-Peak Smart Tariff (−${discountPct}%)` : 'Standard Feeder Tariff',
       totalAmountInr: netEnergyCost,
       gstInr,
       grandTotalInr,
@@ -198,7 +209,7 @@ export default function SlotBooking() {
       date: 'Today, 28 Aug 2026',
       totalPrice: grandTotalInr,
       estimatedCost: grandTotalInr,
-      energyKwh: energyRequiredKwh,
+      energyKwh: actualEnergyKwh,
       vehicleModel: selectedVehicle.name,
       batterySizeKwh: batterySize,
       chargerSpeedKw: chargerPower,
@@ -412,8 +423,26 @@ export default function SlotBooking() {
 
           {/* Action Row */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100">
-            <div className="text-xs text-slate-600">
-              Selected: <strong className="text-slate-900">{booked.size} slots</strong>. Shifting <strong className="text-emerald-700">{offPeakSlotsBookedCount}</strong> slots to Off-Peak saves costs and relieves Indore feeders.
+            <div className="text-xs text-slate-600 space-y-1">
+              <div>
+                Selected: <strong className="text-slate-900">{booked.size} slots</strong>
+                {booked.size > 0 && (
+                  <span className="ml-1 text-slate-500">({totalSlotEnergyKwh.toFixed(1)} kWh @ {chargerPower} kW × {booked.size}h)</span>
+                )}
+              </div>
+              {booked.size > 0 && (
+                <div className="flex items-center gap-3">
+                  <span className="font-bold text-slate-900">
+                    Subtotal: ₹{totalCost.toFixed(2)}
+                  </span>
+                  {totalSavings > 0 && (
+                    <span className="text-emerald-700 font-semibold">
+                      + saving ₹{totalSavings.toFixed(2)} vs all-peak
+                    </span>
+                  )}
+                  <span className="text-slate-400">+18% GST → <strong className="text-slate-800">₹{(totalCost * 1.18).toFixed(2)}</strong> Grand Total</span>
+                </div>
+              )}
             </div>
             
             <button
