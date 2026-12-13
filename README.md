@@ -221,3 +221,5 @@ ChargeSense AI is configured for instant, zero-configuration deployment on **Ver
 
 - Built for **MPPKVVCL (Madhya Pradesh Paschim Kshetra Vidyut Vitaran Co. Ltd.)** under the Smart Electric Mobility Initiative.
 - MIT License © 2026 ChargeSense AI Team.
+#   c h a r g e s e n c e - f i n a l  
+ 
