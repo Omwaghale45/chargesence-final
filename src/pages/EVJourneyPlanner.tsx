@@ -143,7 +143,7 @@ const MP_CORRIDORS: Record<string, Corridor> = {
       { name: 'Sihora Bypass', km: 42, elevM: 385, hasCharger: false },
       { name: 'Katni Highway Junction', km: 95, elevM: 320, hasCharger: true, chargerName: 'Katni NH-30 Super Hub', chargerSpeedKw: 60, ratePerKwh: 13, amenities: ['Hotel Radhika', 'Washrooms'] },
       { name: 'Maihar Sharda Temple Link', km: 160, elevM: 330, hasCharger: true, chargerName: 'Maihar Pilgrimage EV Charger', chargerSpeedKw: 50, ratePerKwh: 12 },
-      { name: 'Rewa Solar Park Entrance', km: 235, elevM: 304, hasCharger: true, chargerName: 'Rewa Ultra Mega Solar EV Hub', chargerSpeedKw: 120, ratePerKwh: 11 }
+      { name: 'Rewa Bypass Entrance', km: 235, elevM: 304, hasCharger: true, chargerName: 'Rewa Ultra Mega EV Hub', chargerSpeedKw: 120, ratePerKwh: 11 }
     ]
   }
 }

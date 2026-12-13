@@ -147,7 +147,10 @@ models/
 │   ├── train_rl_agent.py                 # Q-Learning training loop
 │   └── dataset_generator.py              # Synthetic generation & calibration
 ├── saved_models/
-│   └── pinn_demand_model_weights.npz     # Exported numpy weights
+│   ├── pinn_lstm_model_weights.pth       # Imported PI-LSTM-v2 weights
+│   ├── gnn_placement_weights.npz         # Imported GNN-Place-v3 weights
+│   ├── rl_tariff_dqn_weights.pth         # Imported DQN-Tariff-v3 weights
+│   └── rl_tariff_qtable_weights.npz      # Imported DQN tariff table export
 └── training_summary/
     ├── MASTER_TRAINING_SUMMARY.md        # Comprehensive benchmark report
     └── RL_TRAINING_SUMMARY.json          # Converged Q-table matrix

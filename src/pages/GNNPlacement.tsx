@@ -67,7 +67,7 @@ export default function GNNPlacement() {
       Greedy: 54,
     },
     {
-      metric: 'Solar Synergy',
+      metric: 'Feeder Load Balance',
       GNN: 88,
       Greedy: 48,
     },

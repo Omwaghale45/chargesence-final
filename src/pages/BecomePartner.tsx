@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { 
   Building2, Zap, IndianRupee, ShieldCheck, CheckCircle2, TrendingUp, 
-  HelpCircle, ArrowRight, Sun, BatteryCharging, Plug, Cpu, Award, 
+  HelpCircle, ArrowRight, BatteryCharging, Plug, Cpu, Award, 
   MapPin, Phone, Mail, Calculator, ChevronDown, ChevronUp, Sparkles, 
   Check, FileText, BarChart3, Clock, AlertCircle
 } from 'lucide-react'
@@ -15,7 +15,6 @@ export function BecomePartner() {
   const [chargerType, setChargerType] = useState<'ac_7kw' | 'ac_22kw' | 'dc_60kw' | 'dc_120kw'>('dc_60kw')
   const [sessionsPerDay, setSessionsPerDay] = useState<number>(14)
   const [marginPerKwh, setMarginPerKwh] = useState<number>(5.5) // ₹ profit margin per kWh dispensed
-  const [hasSolar, setHasSolar] = useState<boolean>(true)
 
   // Application Form State
   const [formData, setFormData] = useState({
@@ -27,7 +26,6 @@ export function BecomePartner() {
     locationType: 'Commercial Mall / Retail Complex',
     parkingSpots: '4',
     powerCapacity: '60 kW',
-    hasSolarRoof: 'Yes',
     notes: ''
   })
 
@@ -46,12 +44,7 @@ export function BecomePartner() {
     const monthlyKwh = dailyKwh * 30
     
     // Revenue from power markup
-    let baseMonthlyProfit = monthlyKwh * marginPerKwh
-    
-    // Solar boost: +13% extra margin due to zero daytime generation cost
-    if (hasSolar) {
-      baseMonthlyProfit *= 1.13
-    }
+    const baseMonthlyProfit = monthlyKwh * marginPerKwh
 
     // Additional amenities & parking fees estimated at ₹15 per session
     const amenityMonthlyBonus = sessionsPerDay * 30 * 15
@@ -68,7 +61,7 @@ export function BecomePartner() {
       paybackMonths,
       annualRoiPct
     }
-  }, [chargerType, sessionsPerDay, marginPerKwh, hasSolar])
+  }, [chargerType, sessionsPerDay, marginPerKwh])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -90,11 +83,7 @@ export function BecomePartner() {
     },
     {
       q: 'How much does an electric vehicle charging station earn?',
-      a: 'With an industry average profit margin of 35% - 45%, a single standalone 60kW DC charger earns ₹1.2 Lakhs – ₹1.7 Lakhs net profit per month. When coupled with convenience retail, cafes, or solar rooftops, earnings reach ₹4 Lakhs – ₹5 Lakhs per month.'
-    },
-    {
-      q: 'Can I add solar panels to my EV charging station?',
-      a: 'Yes! Integrating rooftop solar with your EV charging station directly reduces grid electricity costs and increases your monthly net profit by over 13%. ChargeSense AI features built-in Solar Synergy algorithms to prioritize solar-to-vehicle dispensing.'
+      a: 'With an industry average profit margin of 35% - 45%, a single standalone 60kW DC charger earns ₹1.2 Lakhs – ₹1.7 Lakhs net profit per month. When coupled with convenience retail or cafes, earnings reach ₹4 Lakhs – ₹5 Lakhs per month.'
     },
     {
       q: 'Is EV charging a good investment in India?',
@@ -102,7 +91,7 @@ export function BecomePartner() {
     },
     {
       q: 'How much does it cost an EV driver to charge in public vs home?',
-      a: 'Public DC fast charging costs around ₹16 - ₹19/kWh, while home AC charging costs ₹7 - ₹11/kWh. ChargeSense Pass allows commercial hosts to set dynamic Time-of-Day (TOD) tariffs to maximize utilization during low-tariff hours.'
+      a: 'Public DC fast charging costs around ₹16 - ₹19/kWh, while home AC charging costs ₹7 - ₹11/kWh. ChargeSense AI allows commercial hosts to set dynamic Time-of-Day (TOD) tariffs to maximize utilization during low-tariff hours.'
     }
   ]
 
@@ -324,24 +313,6 @@ export function BecomePartner() {
                 </div>
               </div>
 
-              {/* Rooftop Solar Toggle */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
-                    <Sun className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-slate-900">Rooftop Solar Integration</div>
-                    <div className="text-[10px] text-slate-500">+13% Extra net margin from clean energy</div>
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={hasSolar}
-                  onChange={(e) => setHasSolar(e.target.checked)}
-                  className="w-5 h-5 accent-emerald-600 rounded cursor-pointer"
-                />
-              </div>
             </div>
 
             {/* Results Column */}
@@ -395,7 +366,7 @@ export function BecomePartner() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Free listing on ChargeSense AI App & Web Stories for instant driver footfall.</span>
+                  <span>Priority listing on ChargeSense AI EV Driver Portal for instant footfall.</span>
                 </div>
               </div>
             </div>
@@ -599,32 +570,18 @@ export function BecomePartner() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Current Electrical Sanctioned Load</label>
-                    <select
-                      value={formData.powerCapacity}
-                      onChange={(e) => setFormData({ ...formData, powerCapacity: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-emerald-500 bg-white"
-                    >
-                      <option>Under 25 kW (Single AC)</option>
-                      <option>25 - 60 kW (Fast DC)</option>
-                      <option>60 - 150 kW (Ultra-Fast Plaza)</option>
-                      <option>Dedicated Substation / HT Connection</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Rooftop Solar Available?</label>
-                    <select
-                      value={formData.hasSolarRoof}
-                      onChange={(e) => setFormData({ ...formData, hasSolarRoof: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-emerald-500 bg-white"
-                    >
-                      <option>Yes (Active Net-Metered Solar)</option>
-                      <option>No, but roof space is available</option>
-                      <option>No solar available</option>
-                    </select>
-                  </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Current Electrical Sanctioned Load</label>
+                  <select
+                    value={formData.powerCapacity}
+                    onChange={(e) => setFormData({ ...formData, powerCapacity: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-emerald-500 bg-white"
+                  >
+                    <option>Under 25 kW (Single AC)</option>
+                    <option>25 - 60 kW (Fast DC)</option>
+                    <option>60 - 150 kW (Ultra-Fast Plaza)</option>
+                    <option>Dedicated Substation / HT Connection</option>
+                  </select>
                 </div>
 
                 <div>

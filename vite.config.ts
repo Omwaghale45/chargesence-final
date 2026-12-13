@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
@@ -76,10 +76,38 @@ function apiDevPlugin() {
             handlerModule = await import('./api/bookings/index')
           } else if (urlPath === '/api/proposals') {
             handlerModule = await import('./api/proposals/index')
+          } else if (urlPath === '/api/proposals/like') {
+            handlerModule = await import('./api/proposals/like')
           } else if (urlPath === '/api/telemetry') {
             handlerModule = await import('./api/telemetry/index')
           } else if (urlPath === '/api/stations') {
             handlerModule = await import('./api/stations/index')
+          } else if (urlPath === '/api/stations/register') {
+            handlerModule = await import('./api/stations/register')
+          } else if (urlPath === '/api/chargers') {
+            handlerModule = await import('./api/chargers/index')
+          } else if (urlPath === '/api/ev-models') {
+            handlerModule = await import('./api/ev-models/index')
+          } else if (urlPath === '/api/users/profile') {
+            handlerModule = await import('./api/users/profile')
+          } else if (urlPath === '/api/articles') {
+            handlerModule = await import('./api/articles/index')
+          } else if (urlPath === '/api/gnn/recommendations') {
+            handlerModule = await import('./api/gnn/recommendations')
+          } else if (urlPath === '/api/invoices') {
+            handlerModule = await import('./api/invoices/index')
+          } else if (urlPath === '/api/grid/monitoring') {
+            handlerModule = await import('./api/grid/monitoring')
+          } else if (urlPath === '/api/grid/pauses') {
+            handlerModule = await import('./api/grid/pauses')
+          } else if (urlPath === '/api/tariffs') {
+            handlerModule = await import('./api/tariffs/index')
+          } else if (urlPath === '/api/sessions') {
+            handlerModule = await import('./api/sessions/index')
+          } else if (urlPath === '/api/sessions/start') {
+            handlerModule = await import('./api/sessions/start')
+          } else if (urlPath === '/api/sessions/stop') {
+            handlerModule = await import('./api/sessions/stop')
           }
 
           if (handlerModule && typeof handlerModule.default === 'function') {
@@ -101,11 +129,22 @@ function apiDevPlugin() {
 }
 
 // https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [react(), apiDevPlugin()],
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
+export default defineConfig(({ mode }) => {
+  // Load server-side env vars (including MONGODB_URI from .env.local) into Node process.env only
+  const env = loadEnv(mode, process.cwd(), '');
+  if (env.MONGODB_URI && !process.env.MONGODB_URI) {
+    process.env.MONGODB_URI = env.MONGODB_URI;
+  }
+  if (env.MONGODB_DB && !process.env.MONGODB_DB) {
+    process.env.MONGODB_DB = env.MONGODB_DB;
+  }
+
+  return {
+    plugins: [react(), apiDevPlugin()],
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, './src'),
+      },
     },
-  },
+  };
 })

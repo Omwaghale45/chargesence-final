@@ -1,16 +1,16 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { MOCK_DB } from '../data/mock-db'
 import { 
-  Calendar, Clock, IndianRupee, Zap, Info, Sparkles, AlertCircle, 
-  Award, CheckCircle, Download, Car, QrCode, FileText, X, ShieldCheck,
-  CheckCircle2, ArrowRight, Sun, Moon, AlertTriangle
+  Calendar, Clock, Zap, Sparkles, AlertCircle, 
+  Award, Download, Car, FileText, X,
+  CheckCircle2, ArrowRight, Lock
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import QRCode from 'qrcode'
 import { downloadBookingReceiptPdf, ReceiptData } from '../lib/pdf-receipt'
-import { Link } from 'react-router-dom'
-import { createBooking } from '../services/apiService'
+import { Link, useSearchParams } from 'react-router-dom'
+import { createBooking, getStations, getChargersForStation, getDynamicTariffs, getBookedSlotIntervals, completeDemoPayment } from '../services/apiService'
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i)
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -27,18 +27,18 @@ const POPULAR_VEHICLES = [
 ]
 
 function getSlotStatus(hour: number, dayIdx: number) {
-  const isSolarSurplus = hour >= 11 && hour <= 15
+  const isSuperOffPeak = hour >= 11 && hour <= 15
   const isPeak = hour >= 18 && hour <= 22 && dayIdx < 5
   const isNight = (hour >= 0 && hour <= 6) || hour === 23
   
-  if (isSolarSurplus) {
+  if (isSuperOffPeak) {
     return { 
-      status: 'solar' as const, 
+      status: 'super_offpeak' as const, 
       price: 5.80, 
       color: '#f59e0b', 
-      label: 'Solar Super Saver (₹5.80/kWh)', 
+      label: 'Super Off-Peak Saver (₹5.80/kWh)', 
       discount: 47.3,
-      desc: 'Rooftop PV surplus 11:00 AM–3:00 PM. Maximum green discount window.' 
+      desc: 'Midday off-peak window 11:00 AM–3:00 PM. Maximum green discount window.' 
     }
   }
   if (isPeak) {
@@ -72,15 +72,153 @@ function getSlotStatus(hour: number, dayIdx: number) {
 }
 
 export default function SlotBooking() {
-  const { stations, pincodes } = MOCK_DB
+  const { stations: fallbackStations, pincodes } = MOCK_DB
   const { user } = useAuth()
+  const [searchParams] = useSearchParams()
   
-  const [selectedStation, setSelectedStation] = useState(stations[0])
+  const [stations, setStations] = useState<any[]>(fallbackStations.map(s => ({ ...s, isRegistered: true })))
+  const [selectedStation, setSelectedStation] = useState<any>(fallbackStations[0])
+  const [chargers, setChargers] = useState<any[]>([])
+  const [selectedChargerId, setSelectedChargerId] = useState<string>('')
+  const [bookingError, setBookingError] = useState<string | null>(null)
   const [selectedVehicle, setSelectedVehicle] = useState(POPULAR_VEHICLES[0])
   const [batterySize, setBatterySize] = useState(selectedVehicle.battery)
   const [chargeAmount, setChargeAmount] = useState(60)
   const [chargerPower, setChargerPower] = useState(50)
   const [booked, setBooked] = useState<Set<string>>(new Set(['4-12', '4-13']))
+  const [calcBatteryInput, setCalcBatteryInput] = useState<string>('40.5')
+  const [calcBeforePct, setCalcBeforePct] = useState<string>('20')
+  const [calcAfterPct, setCalcAfterPct] = useState<string>('80')
+  const [rlRatePerKwh, setRlRatePerKwh] = useState<number>(11.0)
+  const [calcResult, setCalcResult] = useState<{
+    energyKwh: number
+    ratePerKwh: number
+    totalCostInr: number
+  } | null>(null)
+  const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().split('T')[0])
+  const [startTimeStr, setStartTimeStr] = useState<string>('10:00')
+  const [endTimeStr, setEndTimeStr] = useState<string>('11:00')
+  const [bookedIntervals, setBookedIntervals] = useState<any[]>([])
+  const [pendingBooking, setPendingBooking] = useState<{
+    bookingId: string
+    stationName: string
+    chargerName: string
+    slotLabel: string
+    lockedRate: number
+    holdExpiresAt: Date
+  } | null>(null)
+  const [payingDemo, setPayingDemo] = useState(false)
+  const [confirmedBooking, setConfirmedBooking] = useState<{
+    bookingId: string
+    stationName: string
+    chargerName: string
+    slotLabel: string
+    otp: string
+    otpValidFrom: Date
+    otpExpiresAt: Date
+    lockedRate: number
+  } | null>(null)
+  const [nowTick, setNowTick] = useState<number>(() => Date.now())
+
+  useEffect(() => {
+    const t = setInterval(() => setNowTick(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  useEffect(() => {
+    if (!selectedStation?.id || selectedStation.isRegistered === false) {
+      setBookedIntervals([])
+      return
+    }
+    getBookedSlotIntervals(selectedStation.id, undefined, selectedDate)
+      .then((rows) => setBookedIntervals(rows))
+      .catch(() => setBookedIntervals([]))
+  }, [selectedStation?.id, selectedStation?.isRegistered, selectedDate, pendingBooking, confirmedBooking])
+
+  const openTime = selectedStation?.openingTime || '06:00'
+  const closeTime = selectedStation?.closingTime || '23:00'
+  const startDateObj = new Date(`${selectedDate}T${startTimeStr}:00`)
+  const endDateObj = new Date(`${selectedDate}T${endTimeStr}:00`)
+  const toMins = (hhmm: string) => {
+    const [h, m] = hhmm.split(':').map(Number)
+    return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0)
+  }
+  const withinStationHours =
+    toMins(startTimeStr) >= toMins(openTime) &&
+    toMins(endTimeStr) <= toMins(closeTime) &&
+    toMins(startTimeStr) < toMins(endTimeStr)
+  const isPastWindow = endDateObj.getTime() <= nowTick
+  const overlapsExisting = bookedIntervals.some((b: any) => {
+    if (selectedChargerId && b.chargerId && b.chargerId !== selectedChargerId) return false
+    const bStart = new Date(b.startTime).getTime()
+    const bEnd = new Date(b.endTime).getTime()
+    return bStart < endDateObj.getTime() && bEnd > startDateObj.getTime()
+  })
+  const durationMinutes = Math.max(0, Math.round((endDateObj.getTime() - startDateObj.getTime()) / 60000))
+  const openHour = Math.floor(toMins(openTime) / 60)
+  const closeHour = Math.ceil(toMins(closeTime) / 60)
+  const scheduleHours = Array.from(
+    { length: Math.max(1, closeHour - openHour) },
+    (_, i) => openHour + i
+  )
+
+  useEffect(() => {
+    getDynamicTariffs(selectedStation?.id)
+      .then((res) => {
+        if (res?.schedule && Array.isArray(res.schedule)) {
+          const currentHour = new Date().getHours()
+          const row = res.schedule.find((r: any) => r.hour === currentHour) || res.schedule[0]
+          if (row?.recommendedPricePerKwh != null) {
+            setRlRatePerKwh(Number(row.recommendedPricePerKwh))
+          }
+        }
+      })
+      .catch(() => {})
+  }, [selectedStation?.id])
+
+  const handleCalculateChargeCost = (e: React.FormEvent) => {
+    e.preventDefault()
+    const cap = Math.max(0, Number(calcBatteryInput) || 0)
+    const before = Math.min(100, Math.max(0, Number(calcBeforePct) || 0))
+    const after = Math.min(100, Math.max(before, Number(calcAfterPct) || 0))
+    const deltaPct = after - before
+    const energyKwh = Math.round(((cap * deltaPct) / 100) * 100) / 100
+    const totalCostInr = Math.round(energyKwh * rlRatePerKwh * 100) / 100
+
+    setBatterySize(cap || 40.5)
+    setChargeAmount(deltaPct || 60)
+    setCalcResult({
+      energyKwh,
+      ratePerKwh: rlRatePerKwh,
+      totalCostInr,
+    })
+  }
+
+  useEffect(() => {
+    const requestedId = searchParams.get('stationId');
+    getStations({ limit: 100 }).then((rows) => {
+      if (Array.isArray(rows) && rows.length > 0) {
+        setStations(rows);
+        const matched = requestedId ? rows.find((s: any) => s.id === requestedId || s._id === requestedId) : null;
+        setSelectedStation(matched || rows.find((s: any) => s.isRegistered) || rows[0]);
+      }
+    });
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!selectedStation?.id || selectedStation.isRegistered === false) {
+      setChargers([]);
+      setSelectedChargerId('');
+      return;
+    }
+    getChargersForStation(selectedStation.id)
+      .then((list) => {
+        setChargers(list);
+        const firstOp = list.find((c: any) => c.operationalState === 'OPERATIONAL');
+        setSelectedChargerId(firstOp?.chargerId || '');
+      })
+      .catch(() => setChargers([]));
+  }, [selectedStation?.id, selectedStation?.isRegistered]);
   
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false)
   const [activeReceiptData, setActiveReceiptData] = useState<ReceiptData | null>(null)
@@ -125,7 +263,7 @@ export default function SlotBooking() {
   const totalSavings = baseCost - totalCost
 
   const offPeakSlotsBookedCount = slotEnergyCostDetails.filter(
-    d => d.status === 'solar' || d.status === 'discount'
+    d => d.status === 'super_offpeak' || d.status === 'discount'
   ).length
 
   const handleVehicleSelect = (v: typeof POPULAR_VEHICLES[0]) => {
@@ -134,7 +272,12 @@ export default function SlotBooking() {
     setChargerPower(v.maxKw >= 50 ? 50 : 7.4)
   }
 
-  const handleConfirmAndGenerateReceipt = () => {
+  const handleConfirmAndGenerateReceipt = async () => {
+    setBookingError(null)
+    if (selectedStation?.isRegistered === false) {
+      setBookingError('This station is not registered.')
+      return
+    }
     const pinObj = pincodes.find(p => p.id === selectedStation.pincodeId)
     const bookingId = `BK-IND-${Math.floor(1000 + Math.random() * 9000)}`
     const otp = `${Math.floor(1000 + Math.random() * 9000)}`
@@ -192,14 +335,15 @@ export default function SlotBooking() {
 
     // Persist to MongoDB via Vercel Serverless Function & Local Storage
     const timeSlotStr = bookedSlots.length > 0 ? `${bookedSlots.map(s => `${s.split('-')[1]}:00`).join(', ')}` : '21:30 - 22:30'
-    createBooking({
+    const bookingRes = await createBooking({
       id: bookingId,
       bookingId,
       userId: user?.id || 'usr_driver_01',
       stationId: selectedStation.id,
       stationName: selectedStation.name,
+      chargerId: selectedChargerId || undefined,
       operator: selectedStation.operator,
-      area: pinObj?.area || 'Indore Urban',
+      area: selectedStation.city || pinObj?.area || 'Indore Urban',
       pincode: pinObj?.pincode || '452001',
       chargerType: selectedVehicle.port,
       portType: selectedVehicle.port,
@@ -218,6 +362,11 @@ export default function SlotBooking() {
       isOffPeak,
       status: 'CONFIRMED'
     })
+
+    if (!bookingRes.success) {
+      setBookingError(bookingRes.error || 'Unable to confirm booking for this slot.')
+      return
+    }
 
     setActiveReceiptData(receipt)
     setIsReceiptModalOpen(true)
@@ -282,371 +431,519 @@ export default function SlotBooking() {
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900 max-w-sm flex gap-2.5 shadow-sm">
           <AlertCircle className="shrink-0 text-amber-600 mt-0.5" size={16} />
           <span>
-            <strong>MPPKVVCL Dynamic RL Protocol:</strong> Peak surge (₹17.80/kWh) active 6:00 PM – 10:00 PM. Solar surplus window (11:00 AM – 3:00 PM) gives <strong>47.3% discount (₹5.80/kWh)</strong>.
+            <strong>MPPKVVCL Dynamic RL Protocol:</strong> Peak surge (₹17.80/kWh) active 6:00 PM – 10:00 PM. Midday super off-peak window (11:00 AM – 3:00 PM) gives <strong>47.3% discount (₹5.80/kWh)</strong>.
           </span>
         </div>
-      </motion.div>
-
-      {/* Vehicle Configuration Selector Card */}
-      <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-slate-50 border border-slate-200 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 bg-emerald-100 text-emerald-700 rounded-2xl">
-              <Car size={20} />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Vehicle Configuration & Battery Specs</h3>
-              <p className="text-xs text-slate-500">Select your EV to automatically configure battery capacity and connector compatibility</p>
-            </div>
-          </div>
-          <span className="text-xs font-mono text-slate-600 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-sm">
-            Selected: <strong className="text-emerald-700 font-bold">{selectedVehicle.name}</strong>
-          </span>
-        </div>
-
-        {/* Vehicle Preset Chips */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 pt-2">
-          {POPULAR_VEHICLES.map(v => {
-            const isSel = selectedVehicle.name === v.name
-            return (
-              <button
-                key={v.name}
-                type="button"
-                onClick={() => handleVehicleSelect(v)}
-                className={`p-3 rounded-2xl border text-left transition-all ${
-                  isSel 
-                    ? 'bg-emerald-50 border-emerald-500 text-slate-900 shadow-sm ring-1 ring-emerald-500' 
-                    : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-100/50 shadow-sm'
-                }`}
-              >
-                <div className="text-xs font-bold truncate">{v.name}</div>
-                <div className="text-[11px] text-slate-500 font-medium mt-0.5">{v.battery} kWh</div>
-              </button>
-            )
-          })}
-        </div>
-      </motion.div>
-
-      {/* Overview Cards */}
-      <motion.div variants={container} className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: 'Selected Station Hub', value: selectedStation.name.substring(0, 18), color: 'text-emerald-700', desc: `${selectedStation.portCount} Active Ports` },
-          { label: 'Booked Time Slots', value: `${booked.size} slots`, color: 'text-blue-600', desc: `${(booked.size * 0.5).toFixed(1)} hrs charging duration` },
-          { label: 'Estimated Total Cost', value: `₹${totalCost.toFixed(2)}`, color: 'text-slate-900', desc: `Standard Cost: ₹${baseCost.toFixed(2)}` },
-          { label: 'Off-Peak Rebates Saved', value: totalSavings >= 0 ? `₹${totalSavings.toFixed(2)}` : `−₹${Math.abs(totalSavings).toFixed(2)}`, color: totalSavings >= 0 ? 'text-emerald-700' : 'text-red-600', desc: 'Saves money & shifts grid load' },
-        ].map(m => (
-          <motion.div key={m.label} variants={item} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
-            <div className="text-xs font-bold text-slate-500 mb-1">{m.label}</div>
-            <div className={`text-2xl font-extrabold ${m.color} mb-1 font-space`}>{m.value}</div>
-            <div className="text-[11px] text-slate-500 font-medium">{m.desc}</div>
-          </motion.div>
-        ))}
       </motion.div>
 
       {/* Main Grid: Left Interactive Calendar + Right Simulator */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         {/* Slot Grid (2 cols) */}
-        <motion.div variants={item} className="lg:col-span-2 rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm space-y-5">
+        <motion.div variants={item} className="lg:col-span-2 rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm space-y-5 relative overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-bold text-slate-900 text-base">Weekly 24h Time-of-Use Booking Matrix</h2>
-              <p className="text-slate-500 text-xs mt-0.5">Click cells to reserve charging slots across Indore stations</p>
+              <h2 className="font-bold text-slate-900 text-base">Book Flexible Charging Window</h2>
+              <p className="text-slate-500 text-xs mt-0.5">
+                Station hours: {openTime} – {closeTime} · Choose any non-overlapping start &amp; end time
+              </p>
             </div>
             
-            <select
-              value={selectedStation.id}
-              onChange={e => setSelectedStation(stations.find(s => s.id === e.target.value) || stations[0])}
-              className="px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-500 font-bold shadow-sm"
-            >
-              {stations.map(s => (
-                <option key={s.id} value={s.id}>{s.name} ({s.portCount} Ports)</option>
-              ))}
-            </select>
-          </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedStation.id}
+                onChange={e => {
+                  setSelectedStation(stations.find(s => s.id === e.target.value) || stations[0])
+                  setPendingBooking(null)
+                }}
+                className="px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-500 font-bold shadow-sm max-w-xs"
+              >
+                {stations.filter(s => s.isRegistered !== false || s.id === selectedStation.id).map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} {s.isRegistered === false ? '(Unregistered)' : `(${s.totalChargers ?? s.portCount ?? 4} Chargers)`}
+                  </option>
+                ))}
+              </select>
 
-          {/* Color Legend */}
-          <div className="flex flex-wrap gap-3 text-xs p-3.5 bg-slate-50 rounded-2xl border border-slate-200 font-medium">
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> Solar Super Saver ₹5.80/kWh (11am–3pm)</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-600" /> Off-Peak ₹8.20/kWh (midnight–6am)</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> Standard Baseline ₹11.00/kWh</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-600" /> Peak Stress ₹17.80/kWh (6pm–10pm)</span>
-          </div>
-
-          {/* Interactive Slot Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-center border-collapse">
-              <thead>
-                <tr>
-                  <th className="py-2 px-2 text-slate-500 text-[10px] text-left">Day</th>
-                  {HOURS.map(h => (
-                    <th key={h} className="py-2 px-1 text-slate-400 text-[9px] font-mono">{h}:00</th>
+              {selectedStation?.isRegistered !== false && chargers.length > 0 && (
+                <select
+                  value={selectedChargerId}
+                  onChange={e => {
+                    setSelectedChargerId(e.target.value)
+                    setPendingBooking(null)
+                  }}
+                  className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 font-semibold shadow-sm"
+                >
+                  {chargers.map((c: any) => (
+                    <option key={c.chargerId} value={c.chargerId} disabled={c.operationalState !== 'OPERATIONAL'}>
+                      {c.name} · {c.powerKw}kW ({c.operationalState})
+                    </option>
                   ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {DAYS.map((d, dIdx) => (
-                  <tr key={d}>
-                    <td className="py-2 px-2 text-left font-bold text-slate-700 text-xs">{d}</td>
-                    {HOURS.map(h => {
-                      const key = `${dIdx}-${h}`
-                      const status = getSlotStatus(h, dIdx)
-                      const isBooked = booked.has(key)
+                </select>
+              )}
 
+              <input
+                type="date"
+                value={selectedDate}
+                min={new Date().toISOString().split('T')[0]}
+                onChange={e => {
+                  setSelectedDate(e.target.value)
+                  setPendingBooking(null)
+                }}
+                className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 font-semibold shadow-sm"
+              />
+            </div>
+          </div>
+
+          {bookingError && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{bookingError}</span>
+            </div>
+          )}
+
+          {selectedStation?.isRegistered === false ? (
+            <div className="relative rounded-2xl border border-slate-200 p-10 text-center bg-slate-100/80 backdrop-blur-md">
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-slate-200 text-slate-700 flex items-center justify-center mb-3">
+                <Lock className="w-6 h-6" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">This station is not registered.</h3>
+              <p className="text-xs text-slate-600 mt-1 max-w-md mx-auto">
+                Slot booking is locked for unregistered directory stations. Please choose a registered partner station.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* 10-Charger Interactive Matrix Grid (2-slot tall squares per charger) */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-slate-800">
+                    Charger Availability Grid ({selectedDate} · {openTime} – {closeTime})
+                  </span>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Available
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> P = Pending
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-blue-600" /> ✓ = Confirmed
+                    </span>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto max-h-60 overflow-y-auto pr-1">
+                  <div className="inline-block min-w-full space-y-2">
+                    {/* Hour Headers */}
+                    <div className="flex items-center gap-2 sticky top-0 bg-slate-50 py-1 z-10">
+                      <div className="w-36 shrink-0 text-[10px] font-bold uppercase text-slate-500">
+                        Charger (Watts)
+                      </div>
+                      {scheduleHours.map((h) => (
+                        <div
+                          key={h}
+                          className="w-16 shrink-0 text-center text-[10px] font-mono font-bold text-slate-500"
+                        >
+                          {String(h).padStart(2, '0')}:00
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Charger Rows */}
+                    {(chargers.length > 0
+                      ? chargers
+                      : [{ chargerId: 'default-ch-1', name: 'Charger #1', powerKw: selectedStation?.powerKw || 60, operationalState: 'OPERATIONAL' }]
+                    ).map((ch: any) => {
+                      const isMaint = ch.operationalState !== 'OPERATIONAL'
                       return (
-                        <td key={h} className="p-0.5">
+                        <div key={ch.chargerId} className="flex items-center gap-2">
                           <button
-                            onClick={() => toggleBook(key)}
-                            title={`${d} ${h}:00 - ${status.label} (₹${status.price}/kWh)`}
-                            className={`w-full h-7 rounded transition-all text-[9px] font-mono font-bold flex items-center justify-center ${
-                              isBooked 
-                                ? 'bg-emerald-600 text-white shadow-sm ring-1 ring-emerald-700' 
-                                : status.status === 'solar'
-                                ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200'
-                                : status.status === 'discount' 
-                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' 
-                                : status.status === 'premium' 
-                                ? 'bg-red-50 text-red-700 hover:bg-red-100' 
-                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            type="button"
+                            onClick={() => !isMaint && setSelectedChargerId(ch.chargerId)}
+                            className={`w-36 shrink-0 text-left px-2.5 py-2 rounded-xl border text-[11px] font-bold transition-all cursor-pointer ${
+                              selectedChargerId === ch.chargerId
+                                ? 'bg-emerald-600 border-emerald-700 text-white'
+                                : 'bg-white border-slate-200 text-slate-800 hover:border-emerald-300'
                             }`}
                           >
-                            {isBooked ? '✓' : `₹${status.price}`}
+                            <div className="truncate">{ch.name}</div>
+                            <div className="text-[10px] opacity-80 font-mono">
+                              {ch.powerKw} kW {isMaint ? '· MAINT' : ''}
+                            </div>
                           </button>
-                        </td>
+
+                          {scheduleHours.map((h) => {
+                            const sIso = `${selectedDate}T${String(h).padStart(2, '0')}:00:00`
+                            const eIso = `${selectedDate}T${String(h + 1).padStart(2, '0')}:00:00`
+                            const cellStart = new Date(sIso).getTime()
+                            const cellEnd = new Date(eIso).getTime()
+                            const isPast = cellEnd <= nowTick
+
+                            const match = bookedIntervals.find((b: any) => {
+                              if (b.chargerId && b.chargerId !== ch.chargerId) return false
+                              const bStart = new Date(b.startTime).getTime()
+                              const bEnd = new Date(b.endTime).getTime()
+                              return bStart < cellEnd && bEnd > cellStart
+                            })
+
+                            const isPending = match?.status === 'PENDING'
+                            const isConfirmed = match && match.status !== 'PENDING'
+                            const isSelectedCell =
+                              selectedChargerId === ch.chargerId &&
+                              toMins(startTimeStr) < (h + 1) * 60 &&
+                              toMins(endTimeStr) > h * 60 &&
+                              withinStationHours &&
+                              !overlapsExisting
+
+                            const disabled = isMaint || isPast || Boolean(match)
+                            const slotRate = Math.max(selectedStation?.minPricePerKwh ?? 10, rlRatePerKwh)
+
+                            return (
+                              <button
+                                key={h}
+                                type="button"
+                                disabled={disabled}
+                                onClick={() => {
+                                  setSelectedChargerId(ch.chargerId)
+                                  setStartTimeStr(`${String(h).padStart(2, '0')}:00`)
+                                  const nextH = Math.min(closeHour, h + 1)
+                                  setEndTimeStr(nextH >= 24 ? '23:59' : `${String(nextH).padStart(2, '0')}:00`)
+                                  setBookingError(null)
+                                  setPendingBooking(null)
+                                  setConfirmedBooking(null)
+                                }}
+                                className={`w-16 h-14 shrink-0 rounded-xl border flex flex-col items-center justify-center text-[11px] font-mono font-bold transition-all ${
+                                  isConfirmed
+                                    ? 'bg-blue-50 border-blue-200 text-blue-700 cursor-not-allowed'
+                                    : isPending
+                                      ? 'bg-amber-50 border-amber-200 text-amber-700 cursor-not-allowed'
+                                      : disabled
+                                        ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                                        : isSelectedCell
+                                          ? 'bg-emerald-600 border-emerald-700 text-white shadow-sm cursor-pointer'
+                                          : 'bg-white border-emerald-200 text-emerald-800 hover:bg-emerald-50 cursor-pointer'
+                                }`}
+                                title={
+                                  isConfirmed
+                                    ? 'Confirmed Booking'
+                                    : isPending
+                                      ? 'Pending Hold'
+                                      : isPast
+                                        ? 'Past Slot'
+                                        : `Select ${ch.name} (${String(h).padStart(2, '0')}:00–${String(h + 1).padStart(2, '0')}:00)`
+                                }
+                              >
+                                {isConfirmed ? (
+                                  <span className="text-sm font-black">✓</span>
+                                ) : isPending ? (
+                                  <span className="text-sm font-black">P</span>
+                                ) : (
+                                  <>
+                                    <span
+                                      className={`w-2 h-2 rounded-full mb-0.5 ${
+                                        isSelectedCell ? 'bg-white' : isPast ? 'bg-slate-300' : 'bg-emerald-500'
+                                      }`}
+                                    />
+                                    <span>₹{Math.round(slotRate)}</span>
+                                  </>
+                                )}
+                              </button>
+                            )
+                          })}
+                        </div>
                       )
                     })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Action Row */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100">
-            <div className="text-xs text-slate-600 space-y-1">
-              <div>
-                Selected: <strong className="text-slate-900">{booked.size} slots</strong>
-                {booked.size > 0 && (
-                  <span className="ml-1 text-slate-500">({totalSlotEnergyKwh.toFixed(1)} kWh @ {chargerPower} kW × {booked.size}h)</span>
-                )}
+                  </div>
+                </div>
               </div>
-              {booked.size > 0 && (
-                <div className="flex items-center gap-3">
-                  <span className="font-bold text-slate-900">
-                    Subtotal: ₹{totalCost.toFixed(2)}
-                  </span>
-                  {totalSavings > 0 && (
-                    <span className="text-emerald-700 font-semibold">
-                      + saving ₹{totalSavings.toFixed(2)} vs all-peak
-                    </span>
-                  )}
-                  <span className="text-slate-400">+18% GST → <strong className="text-slate-800">₹{(totalCost * 1.18).toFixed(2)}</strong> Grand Total</span>
+
+              {/* Flexible Start & End Time Selection */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Start Time (within {openTime} – {closeTime})
+                  </label>
+                  <input
+                    type="time"
+                    value={startTimeStr}
+                    min={openTime}
+                    max={closeTime}
+                    onChange={(e) => setStartTimeStr(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    End Time (flexible duration)
+                  </label>
+                  <input
+                    type="time"
+                    value={endTimeStr}
+                    min={openTime}
+                    max={closeTime}
+                    onChange={(e) => setEndTimeStr(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+                  />
+                </div>
+              </div>
+
+              {!pendingBooking && (!withinStationHours || isPastWindow || overlapsExisting) && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+                  {!withinStationHours
+                    ? `Selected time must be within station hours (${openTime} – ${closeTime}) with End Time after Start Time.`
+                    : isPastWindow
+                      ? 'Selected time window has already passed.'
+                      : 'Selected time overlaps an existing reservation on this charger.'}
                 </div>
               )}
-            </div>
-            
-            <button
-              onClick={handleConfirmAndGenerateReceipt}
-              disabled={booked.size === 0}
-              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-sm flex items-center gap-2 disabled:opacity-50"
-            >
-              <FileText size={15} /> Confirm & Generate PDF Receipt
-            </button>
-          </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-slate-100">
+                <div className="text-xs text-slate-600 space-y-1">
+                  <div>
+                    <strong>Prototype Booking Amount:</strong>{' '}
+                    <span className="text-emerald-700 font-extrabold">₹50</span>{' '}
+                    <span className="text-[11px] text-slate-500">(Simulated prototype hold — no real money collected)</span>
+                  </div>
+                  <div>
+                    Duration: <strong>{durationMinutes} min</strong> · Locked Tariff:{' '}
+                    <strong>₹{Math.max(selectedStation.minPricePerKwh ?? 10, rlRatePerKwh).toFixed(2)}/kWh</strong>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!withinStationHours || isPastWindow || overlapsExisting || Boolean(pendingBooking)}
+                  onClick={async () => {
+                    setBookingError(null)
+                    const chargerObj = chargers.find((c: any) => c.chargerId === selectedChargerId)
+                    const powerKw = chargerObj?.powerKw || selectedStation.powerKw || 60
+                    const lockedRate = Math.max(selectedStation.minPricePerKwh ?? 10, rlRatePerKwh)
+                    const estEnergy = Math.max(1, Math.round(powerKw * (durationMinutes / 60) * 100) / 100)
+                    const bookingId = `CSAI-${Date.now().toString().slice(-6)}`
+                    const res = await createBooking({
+                      bookingId,
+                      userId: user?.id || 'usr_driver_01',
+                      stationId: selectedStation.id,
+                      stationName: selectedStation.name,
+                      chargerId: selectedChargerId || undefined,
+                      operator: selectedStation.operator,
+                      area: selectedStation.city || 'Indore',
+                      chargerType: chargerObj?.connectorType || 'CCS2',
+                      portType: chargerObj?.name || 'Charger #1',
+                      startTime: startDateObj.toISOString(),
+                      endTime: endDateObj.toISOString(),
+                      timeSlot: `${startTimeStr}–${endTimeStr}`,
+                      date: selectedDate,
+                      totalPrice: Math.round(estEnergy * lockedRate * 100) / 100,
+                      energyKwh: estEnergy,
+                      vehicleModel: user?.vehicleModel || selectedVehicle.name,
+                      chargerSpeedKw: powerKw,
+                      holdPending: true,
+                    })
+                    if (!res.success) {
+                      setBookingError(res.error || 'Time window could not be held.')
+                      return
+                    }
+                    const bk = res.data
+                    setConfirmedBooking(null)
+                    setPendingBooking({
+                      bookingId: bk.bookingId || bookingId,
+                      stationName: selectedStation.name,
+                      chargerName: chargerObj?.name || 'Charger #1',
+                      slotLabel: `${selectedDate} · ${startTimeStr}–${endTimeStr}`,
+                      lockedRate,
+                      holdExpiresAt: new Date(bk.otpExpiresAt || Date.now() + 10 * 60 * 1000),
+                    })
+                  }}
+                  className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 cursor-pointer shrink-0"
+                >
+                  <Clock size={15} /> Reserve &amp; Hold Time
+                </button>
+              </div>
+
+              {pendingBooking && (
+                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-amber-900">
+                      Pending Hold Created: {pendingBooking.bookingId} ({pendingBooking.chargerName})
+                    </span>
+                    <span className="text-[11px] font-semibold text-amber-800">
+                      {pendingBooking.slotLabel}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-amber-800">
+                    Prototype Demo Booking Amount: <strong>₹50</strong> (Simulates payment for prototype; no real money is collected). Complete demo payment to confirm your booking and receive your 4-digit OTP.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={payingDemo}
+                    onClick={async () => {
+                      setBookingError(null)
+                      setPayingDemo(true)
+                      try {
+                        const confirmed = await completeDemoPayment(pendingBooking.bookingId)
+                        setConfirmedBooking({
+                          bookingId: confirmed.bookingId || pendingBooking.bookingId,
+                          stationName: pendingBooking.stationName,
+                          chargerName: pendingBooking.chargerName,
+                          slotLabel: pendingBooking.slotLabel,
+                          otp: confirmed.otp || '----',
+                          otpValidFrom: new Date(confirmed.otpValidFrom || startDateObj),
+                          otpExpiresAt: new Date(confirmed.otpExpiresAt || startDateObj.getTime() + 15 * 60 * 1000),
+                          lockedRate: pendingBooking.lockedRate,
+                        })
+                        setPendingBooking(null)
+                      } catch (err: any) {
+                        setBookingError(err?.response?.data?.message || 'Unable to complete demo payment.')
+                      } finally {
+                        setPayingDemo(false)
+                      }
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer disabled:opacity-60"
+                  >
+                    {payingDemo ? 'Completing Demo Payment...' : 'Complete Demo Payment (₹50)'}
+                  </button>
+                </div>
+              )}
+
+              {confirmedBooking && (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-emerald-900">
+                      Booking Confirmed: {confirmedBooking.bookingId} ({confirmedBooking.chargerName})
+                    </span>
+                    <span className="text-[11px] font-semibold text-emerald-800">
+                      {confirmedBooking.slotLabel} · Locked ₹{confirmedBooking.lockedRate.toFixed(2)}/kWh
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-emerald-200/80">
+                    <div>
+                      <div className="text-[10px] uppercase font-bold text-emerald-700">One-Time Session Start OTP</div>
+                      <div className="text-2xl font-black tracking-[0.35em] text-slate-900 font-mono mt-0.5">
+                        {confirmedBooking.otp}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] uppercase font-bold text-emerald-700">OTP Validity</div>
+                      <div className="font-bold text-slate-800 mt-0.5">
+                        {nowTick < confirmedBooking.otpValidFrom.getTime()
+                          ? `Activates at ${confirmedBooking.otpValidFrom.toLocaleTimeString()}`
+                          : nowTick <= confirmedBooking.otpExpiresAt.getTime()
+                            ? `Expires in ${Math.floor((confirmedBooking.otpExpiresAt.getTime() - nowTick) / 60000)}m ${Math.floor(((confirmedBooking.otpExpiresAt.getTime() - nowTick) % 60000) / 1000)}s`
+                            : 'Expired (15-min no-show window elapsed)'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </motion.div>
 
-        {/* Right Hand: Session Calculator & Optimizer */}
+        {/* Right Hand: EV Charge Cost Calculator */}
         <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-slate-50 border border-slate-200 shadow-sm space-y-5 flex flex-col justify-between">
-          <div className="space-y-4">
+          <form onSubmit={handleCalculateChargeCost} className="space-y-4">
             <div>
               <h2 className="font-bold text-slate-900 text-base flex items-center gap-1.5">
-                <Sparkles size={18} className="text-emerald-600" /> Session Cost Optimizer
+                <Sparkles size={18} className="text-emerald-600" /> EV Charge Cost Calculator
               </h2>
-              <p className="text-slate-500 text-xs mt-0.5">Calculate costs based on vehicle and speed constraints</p>
+              <p className="text-slate-500 text-xs mt-0.5">
+                Estimate charging cost using live RL-predicted per-unit rate
+              </p>
             </div>
 
-            {/* Inputs */}
-            <div className="space-y-3">
+            <div className="space-y-3 text-xs">
               <div>
-                <div className="flex justify-between items-center mb-1 text-xs font-bold">
-                  <label className="text-slate-700 uppercase tracking-wider text-[10px]">Battery Size (kWh)</label>
-                  <span className="text-emerald-700">{batterySize} kWh</span>
-                </div>
-                <input 
-                  type="range" min={15} max={100} step={5} value={batterySize} 
-                  onChange={e => setBatterySize(Number(e.target.value))} 
-                  className="w-full accent-emerald-600 cursor-pointer"
+                <label className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Battery Capacity (kWh)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="0.1"
+                  required
+                  value={calcBatteryInput}
+                  onChange={(e) => setCalcBatteryInput(e.target.value)}
+                  placeholder="e.g. 40.5"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-semibold"
                 />
               </div>
 
-              <div>
-                <div className="flex justify-between items-center mb-1 text-xs font-bold">
-                  <label className="text-slate-700 uppercase tracking-wider text-[10px]">Charging Target (%)</label>
-                  <span className="text-emerald-700">+{chargeAmount}% (SoC)</span>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Battery Before (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    required
+                    value={calcBeforePct}
+                    onChange={(e) => setCalcBeforePct(e.target.value)}
+                    placeholder="20"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-semibold"
+                  />
                 </div>
-                <input 
-                  type="range" min={20} max={90} step={5} value={chargeAmount} 
-                  onChange={e => setChargeAmount(Number(e.target.value))} 
-                  className="w-full accent-emerald-600 cursor-pointer"
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Battery After (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    required
+                    value={calcAfterPct}
+                    onChange={(e) => setCalcAfterPct(e.target.value)}
+                    placeholder="80"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Per-Unit Rate (₹/kWh · RL Predicted)
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={`₹${rlRatePerKwh.toFixed(2)} / kWh (DQN-Tariff-v3)`}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 font-bold cursor-default"
                 />
               </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Charger Speed</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { label: 'AC (7.4 kW)', value: 7.4 },
-                    { label: 'DC (25 kW)', value: 25.0 },
-                    { label: 'DC (50 kW)', value: 50.0 }
-                  ].map(c => (
-                    <button
-                      key={c.label}
-                      type="button"
-                      onClick={() => setChargerPower(c.value)}
-                      className={`p-2 rounded-xl border text-center transition-all text-xs font-bold ${
-                        chargerPower === c.value 
-                          ? 'bg-emerald-50 border-emerald-600 text-emerald-700 shadow-sm' 
-                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
 
-            {/* Readout */}
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5 text-xs shadow-sm">
+            <button
+              type="submit"
+              className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-md shadow-emerald-500/20 cursor-pointer"
+            >
+              Calculate
+            </button>
+          </form>
+
+          {calcResult && (
+            <div className="bg-white p-4 rounded-2xl border border-emerald-200 space-y-2 text-xs shadow-sm">
               <div className="flex justify-between">
-                <span className="text-slate-500">Total Energy Needed:</span>
-                <span className="font-bold text-slate-900">{energyRequiredKwh.toFixed(1)} kWh</span>
+                <span className="text-slate-500">Energy Required:</span>
+                <span className="font-bold text-slate-900">{calcResult.energyKwh.toFixed(2)} kWh</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Est. Charging Time:</span>
-                <span className="font-bold text-slate-900 flex items-center gap-1"><Clock size={12} /> {estimatedHours} hours</span>
+                <span className="text-slate-500">RL Per-Unit Rate:</span>
+                <span className="font-bold text-slate-900">₹{calcResult.ratePerKwh.toFixed(2)} / kWh</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">CO₂ Mitigated:</span>
-                <span className="font-bold text-emerald-700 flex items-center gap-1">{sessionCarbonSavedKg.toFixed(2)} kg</span>
-              </div>
-              
-              <div className="border-t border-slate-100 pt-2 space-y-1">
-                <div className="flex justify-between text-red-600 font-semibold">
-                  <span>Peak Tariff:</span>
-                  <span>₹{estimatedCostPeak.toFixed(0)}</span>
-                </div>
-                <div className="flex justify-between text-emerald-700 font-extrabold">
-                  <span>Off-Peak Tariff (−20%):</span>
-                  <span>₹{estimatedCostOffPeak.toFixed(0)}</span>
-                </div>
+              <div className="border-t border-slate-100 pt-2 flex justify-between text-sm font-extrabold text-emerald-700">
+                <span>Estimated Total Cost:</span>
+                <span>₹{calcResult.totalCostInr.toFixed(2)}</span>
               </div>
             </div>
-          </div>
-
-          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-1 text-xs">
-            <h4 className="font-bold text-emerald-800 flex items-center gap-1">
-              <Award size={14} /> Optimization Benefit
-            </h4>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              Shifting to Off-Peak saves <strong>₹{maxSavings.toFixed(0)}</strong> and relieves <strong>{peakGridReliefKw} kW</strong> off evening grid peaks.
-            </p>
-          </div>
+          )}
         </motion.div>
 
       </div>
-
-      {/* Solar ToD Dynamic Pricing Explainer */}
-      <motion.div variants={item} className="rounded-3xl overflow-hidden border border-slate-200 shadow-sm">
-        <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-emerald-50 border-b border-slate-200 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center shadow-md shadow-amber-200">
-              <Sun className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 mb-0.5">
-                <h2 className="font-bold text-slate-900 text-base">Solar-Synergy Dynamic Tariff Engine</h2>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold uppercase">MPPKVVCL Live</span>
-              </div>
-              <p className="text-xs text-slate-500">Real-time Time-of-Day pricing tied to rooftop solar surplus — zero equivalent on CharjKaro or ChargeRadar</p>
-            </div>
-          </div>
-          <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-xl font-bold flex items-center gap-2">
-            <Zap size={13} className="text-emerald-600" />
-            Save up to ₹{(energyRequiredKwh * (17.80 - 5.80)).toFixed(0)} on this session
-          </div>
-        </div>
-
-        <div className="p-6 bg-white grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {[
-            {
-              window: '11:00 AM – 3:00 PM',
-              label: 'Solar Super Saver Hours',
-              rate: '₹5.80/kWh',
-              badge: 'Green Discount −47.3%',
-              badgeColor: 'bg-amber-50 text-amber-800 border-amber-300',
-              cardColor: 'border-amber-200 bg-amber-50/30',
-              icon: Sun,
-              iconColor: 'text-amber-600',
-              desc: 'Rooftop PV generation peaks (77 kW). MPPKVVCL passes clean solar surplus directly to EV drivers.',
-              savings: `Save ₹${(energyRequiredKwh * (11.00 - 5.80)).toFixed(0)} vs standard`,
-            },
-            {
-              window: '11:00 PM – 6:00 AM',
-              label: 'Off-Peak Night Window',
-              rate: '₹8.20/kWh',
-              badge: 'Off-Peak Rebate −25.5%',
-              badgeColor: 'bg-emerald-50 text-emerald-800 border-emerald-300',
-              cardColor: 'border-emerald-200 bg-emerald-50/30',
-              icon: Moon,
-              iconColor: 'text-emerald-600',
-              desc: 'Low baseload grid buffer. Optimal for overnight slow and fleet charging.',
-              savings: `Save ₹${(energyRequiredKwh * (11.00 - 8.20)).toFixed(0)} vs standard`,
-            },
-            {
-              window: '6:00 PM – 10:00 PM',
-              label: 'Grid Stress Peak Hours',
-              rate: '₹17.80/kWh',
-              badge: 'Peak Surge +61.8%',
-              badgeColor: 'bg-red-50 text-red-800 border-red-300',
-              cardColor: 'border-red-200 bg-red-50/20',
-              icon: Zap,
-              iconColor: 'text-red-600',
-              desc: 'High domestic + industrial load. Peak shedding tariff protects transformer from thermal tripping.',
-              savings: `Extra cost: ₹${(energyRequiredKwh * (17.80 - 11.00)).toFixed(0)} vs standard`,
-            },
-          ].map((t) => (
-            <div key={t.window} className={`rounded-2xl border p-5 space-y-3 ${t.cardColor}`}>
-              <div className="w-8 h-8 rounded-lg bg-white/80 border border-slate-200 flex items-center justify-center">
-                <t.icon className={`w-5 h-5 ${t.iconColor}`} />
-              </div>
-              <div>
-                <div className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-bold mb-2 ${t.badgeColor}`}>{t.badge}</div>
-                <div className="text-sm font-bold text-slate-900">{t.label}</div>
-                <div className="text-[11px] text-slate-500 font-mono mt-0.5">{t.window}</div>
-              </div>
-              <div className="text-xl font-extrabold text-slate-900 font-space">{t.rate}</div>
-              <p className="text-[11px] text-slate-600 leading-relaxed">{t.desc}</p>
-              <div className="text-[10px] font-bold text-slate-500 border-t border-slate-200 pt-2">{t.savings}</div>
-            </div>
-          ))}
-        </div>
-
-        <div className="px-6 pb-6 bg-white">
-          <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="text-xs text-slate-600 space-y-1">
-              <div className="font-bold text-slate-900 text-sm">ChargeSense AI Recommendation for Your Session</div>
-              <div>Battery: <strong>{batterySize} kWh</strong> × <strong>+{chargeAmount}%</strong> = <strong>{energyRequiredKwh.toFixed(1)} kWh</strong> needed</div>
-              <div>Best window: <strong className="text-amber-700">11 AM–3 PM Solar</strong> → Total: <strong className="text-emerald-700">₹{(energyRequiredKwh * 10).toFixed(0)}</strong> (saves ₹{(energyRequiredKwh * 8).toFixed(0)} vs peak hours)</div>
-            </div>
-            <div className="text-center">
-              <div className="text-xs text-slate-500 font-medium">CO₂ Offset</div>
-              <div className="text-2xl font-extrabold text-emerald-600 font-space">{sessionCarbonSavedKg.toFixed(1)} kg</div>
-              <div className="text-[10px] text-slate-400">equivalent CO₂ avoided</div>
-            </div>
-          </div>
-        </div>
-      </motion.div>
 
       {/* Official Booking Receipt & Tax Invoice Modal */}
       <AnimatePresence>

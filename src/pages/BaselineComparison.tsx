@@ -39,7 +39,7 @@ export default function BaselineComparison() {
     { metric: 'Grid Safety', ChargeSense: csGridSafe, Uniform: uniformGridSafe, Population: popGridSafe },
     { metric: 'Utilization', ChargeSense: csUtil, Uniform: uniformUtil, Population: popUtil },
     { metric: 'ROI Speed', ChargeSense: 85, Uniform: 40, Population: 58 },
-    { metric: 'Solar Synergy', ChargeSense: 88, Uniform: 30, Population: 45 },
+    { metric: 'Load Balance', ChargeSense: 88, Uniform: 30, Population: 45 },
     { metric: 'Accessibility', ChargeSense: 88, Uniform: 60, Population: 72 },
   ]
 
@@ -193,7 +193,7 @@ export default function BaselineComparison() {
           </div>
           <h3 className="font-bold text-base mb-1">Physics & GNN Pareto Opt</h3>
           <p className={`text-xs leading-relaxed ${activeStrategyTab === 'chargesense' ? 'text-emerald-100' : 'text-slate-600'}`}>
-            Jointly co-optimizes spatial accessibility, SCADA transformer thermal limits, solar generation duck curves, and V2G arbitrage economics.
+            Jointly co-optimizes spatial accessibility, SCADA transformer thermal limits, off-peak load balancing, and V2G arbitrage economics.
           </p>
           <div className="mt-4 pt-3 border-t border-emerald-500/30 text-xs font-mono">
             <span className="block font-sans text-[10px] uppercase font-bold text-emerald-300">Average Payback</span>
@@ -260,13 +260,6 @@ export default function BaselineComparison() {
                 <td className="py-3 px-4 text-slate-600 font-mono">₹2.8L / hub / yr</td>
                 <td className="py-3 px-4 text-emerald-700 font-extrabold font-mono bg-emerald-50/30">₹7.4L / hub / yr</td>
                 <td className="py-3 px-4 text-emerald-700 font-bold">+164% Revenue Arbitrage</td>
-              </tr>
-              <tr className="hover:bg-slate-50">
-                <td className="py-3 px-4 text-slate-900 font-bold">Solar Duck Curve Synergy</td>
-                <td className="py-3 px-4 text-slate-400 font-mono">Unsynchronized</td>
-                <td className="py-3 px-4 text-slate-600 font-mono">Partial Midday</td>
-                <td className="py-3 px-4 text-emerald-700 font-extrabold font-mono bg-emerald-50/30">Active TOD Dispatch</td>
-                <td className="py-3 px-4 text-emerald-700 font-bold">88% Solar Energy Capture</td>
               </tr>
             </tbody>
           </table>

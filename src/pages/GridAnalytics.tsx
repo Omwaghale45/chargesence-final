@@ -24,7 +24,7 @@ export default function GridAnalytics() {
 
   const [selectedZone, setSelectedZone] = useState(initialZone)
   const [addedEVLoad, setAddedEVLoad] = useState(250) // in kW
-  const [activeGuideTab, setActiveGuideTab] = useState<'feeder' | 'gnn' | 'harmonics' | 'duckcurve'>('feeder')
+  const [activeGuideTab, setActiveGuideTab] = useState<'feeder' | 'gnn' | 'harmonics'>('feeder')
   
   const selectedPincode = displayPincodes.find(p => p.id === selectedZone) || displayPincodes[0]
   const selectedCapacityKw = Math.round(selectedPincode.availableCapacityMW * 1000)
@@ -226,7 +226,7 @@ export default function GridAnalytics() {
               <HelpCircle size={16} className="text-emerald-600" /> Technical Guide: MPPKVVCL Grid Integration
             </h3>
             <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
-              {(['feeder', 'gnn', 'harmonics', 'duckcurve'] as const).map(tab => (
+              {(['feeder', 'gnn', 'harmonics'] as const).map(tab => (
                 <button
                   key={tab}
                   onClick={() => setActiveGuideTab(tab)}
@@ -234,7 +234,7 @@ export default function GridAnalytics() {
                     activeGuideTab === tab ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
-                  {tab === 'feeder' ? 'Feeder Stress' : tab === 'gnn' ? 'GNN Graph' : tab === 'harmonics' ? 'Harmonics' : 'Duck Curve'}
+                  {tab === 'feeder' ? 'Feeder Stress' : tab === 'gnn' ? 'GNN Graph' : 'Harmonics'}
                 </button>
               ))}
             </div>
@@ -287,17 +287,6 @@ export default function GridAnalytics() {
                 </h4>
                 <p className="text-slate-600 leading-relaxed">
                   EV fast chargers use high-frequency power electronics that introduce non-linear current waveforms, causing Total Harmonic Distortion (THD) and transformer humming.
-                </p>
-              </div>
-            )}
-
-            {activeGuideTab === 'duckcurve' && (
-              <div className="space-y-2.5">
-                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  Solar Duck Curve & Malwa Plateau Alignment
-                </h4>
-                <p className="text-slate-600 leading-relaxed">
-                  Indore receives strong solar irradiance. Midday EV charging absorbs excess solar output, whereas evening charging compounds grid peak strain.
                 </p>
               </div>
             )}

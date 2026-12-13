@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Search, Calendar, Clock, ArrowRight, TrendingUp, Share2, Bookmark, X, ChevronRight, Zap, Car, Bike, Battery, BatteryCharging, Newspaper, Sparkles, Tag, Menu, BookOpen, ArrowLeftRight, CreditCard, Compass } from 'lucide-react'
+import { Search, Calendar, Clock, ArrowRight, TrendingUp, Share2, Bookmark, X, ChevronRight, Zap, Car, Bike, Battery, BatteryCharging, Newspaper, Sparkles, Tag, Menu, BookOpen, CreditCard, Compass } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 
@@ -92,7 +92,7 @@ const NEWS_DATA: NewsArticle[] = [
     id: 'news-8',
     title: 'ChargeSense AI Integrates OCPP 2.0.1 — 5,000+ MP Chargers Now Interoperable',
     summary: "MPPKVVCL's ChargeSense AI achieves full OCPP 2.0.1 compliance enabling any EV to charge at any public station in MP seamlessly.",
-    content: `ChargeSense AI, in partnership with MPPKVVCL, has completed a full OCPP 2.0.1 protocol upgrade across its managed charging network, bringing 5,000+ EV charging points into a unified interoperable platform.\n\nWhat This Means:\n- Any EV with CCS2 or Type 2 can access the full network with one QR scan\n- Dynamic pricing based on grid load and solar availability\n- Live 3-minute availability updates\n- V2G-ready communication protocol for future energy trading`,
+    content: `ChargeSense AI, in partnership with MPPKVVCL, has completed a full OCPP 2.0.1 protocol upgrade across its managed charging network, bringing 5,000+ EV charging points into a unified interoperable platform.\n\nWhat This Means:\n- Any EV with CCS2 or Type 2 can access the full network with one QR scan\n- Dynamic pricing based on grid load and off-peak availability\n- Live 3-minute availability updates\n- V2G-ready communication protocol for future energy trading`,
     category: 'EV Charging Stations',
     image: 'https://images.unsplash.com/photo-1558441719-5b0c9a41c107?w=800&auto=format&fit=crop&q=80',
     date: 'Sep 3, 2026', readTime: '4 min read', author: 'Ananya Sharma',
@@ -324,14 +324,6 @@ export function EVNewsHub() {
                             className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 flex items-center gap-1.5 transition-colors">
                             <BookOpen className="w-3.5 h-3.5 text-emerald-600" /> EV Guides
                           </Link>
-                          <Link to="/ev-catalog" onClick={() => setIsDropdownOpen(false)}
-                            className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 flex items-center gap-1.5 transition-colors">
-                            <Car className="w-3.5 h-3.5 text-indigo-600" /> EV Catalog
-                          </Link>
-                          <Link to="/ev-compare" onClick={() => setIsDropdownOpen(false)}
-                            className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 flex items-center gap-1.5 transition-colors">
-                            <ArrowLeftRight className="w-3.5 h-3.5 text-amber-600" /> Compare EVs
-                          </Link>
                           <Link to="/models" onClick={() => setIsDropdownOpen(false)}
                             className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 flex items-center gap-1.5 transition-colors">
                             <Sparkles className="w-3.5 h-3.5 text-purple-600" /> AI Models
@@ -429,13 +421,6 @@ export function EVNewsHub() {
                   </div>
                 </div>
               ))}
-              <Link to="/stories" className="group rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 border border-emerald-500 hover:shadow-lg transition-all p-5 flex flex-col justify-between min-h-[90px]">
-                <div className="flex items-center gap-2 text-white font-bold text-sm"><Sparkles className="w-4 h-4" />EV Web Stories</div>
-                <p className="text-emerald-100 text-xs mt-2">Swipeable visual EV facts, charging hacks, and tech explainers.</p>
-                <div className="flex items-center gap-1 text-white text-xs font-bold mt-3">
-                  <span>Explore Stories</span><ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                </div>
-              </Link>
             </div>
           </div>
         )}

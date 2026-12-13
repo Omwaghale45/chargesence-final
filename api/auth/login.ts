@@ -1,10 +1,7 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import connectToDatabase from '../_utils/db';
 import User from '../_models/User';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'chargesense-secret-jwt-key';
+import { signAppToken } from '../_utils/auth';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -13,39 +10,60 @@ export default async function handler(req: any, res: any) {
 
   try {
     await connectToDatabase();
-    const { email, password } = req.body;
+    const { username, email, password } = req.body ?? {};
+    const identifier = String(username || email || '').trim();
 
-    if (!email || !password) {
-      return res.status(400).json({ message: 'Please provide email and password' });
+    if (!identifier || !password) {
+      return res.status(400).json({ message: 'Please provide username and password' });
     }
 
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(400).json({ message: 'Invalid credentials' });
+    const escapedId = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const user: any = await User.findOne({
+      $or: [
+        { username: new RegExp(`^${escapedId}$`, 'i') },
+        { email: identifier.toLowerCase() },
+      ],
+    });
+
+    if (!user || !user.passwordHash) {
+      return res.status(401).json({ message: 'Invalid username or password' });
     }
 
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
+    const isMatch = await bcrypt.compare(String(password), user.passwordHash);
     if (!isMatch) {
-      return res.status(400).json({ message: 'Invalid credentials' });
+      return res.status(401).json({ message: 'Invalid username or password' });
     }
 
-    const token = jwt.sign(
-      { id: user._id, email: user.email, role: user.role },
-      JWT_SECRET,
-      { expiresIn: '7d' }
-    );
+    const role =
+      user.role === 'station_manager' || user.role === 'MANAGER' || user.role === 'ADMIN'
+        ? 'station_manager'
+        : 'user';
+
+    const token = signAppToken({
+      userId: String(user._id),
+      clerkId: user.clerkId,
+      email: user.email,
+      role,
+    });
 
     return res.status(200).json({
       token,
       user: {
-        id: user._id,
+        id: String(user._id),
+        clerkId: user.clerkId,
+        username: user.username,
         name: user.name,
         email: user.email,
-        role: user.role,
+        role,
+        selectedEvModelId: user.selectedEvModelId,
+        vehicleBrand: user.vehicleBrand,
+        vehicleModel: user.vehicleModel,
+        numberPlate: user.numberPlate,
+        chargerRequirement: user.chargerRequirement,
+        ward: user.ward,
       },
     });
-  } catch (error: any) {
-    console.error('Login error:', error);
-    return res.status(500).json({ message: 'Server error', error: error.message });
+  } catch {
+    return res.status(500).json({ message: 'Server error during login' });
   }
 }

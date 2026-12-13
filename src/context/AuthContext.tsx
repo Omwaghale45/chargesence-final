@@ -116,7 +116,7 @@ export const INDORE_LANDMARKS: UserLocation[] = [
   { name: 'Airport Road / Gandhi Nagar', lat: 22.7380, lng: 75.8115 },
 ]
 
-export type LoginModalViewType = 'role_select' | 'manager_login' | 'driver_clerk'
+export type LoginModalViewType = 'role_select' | 'manager_login' | 'driver_clerk' | 'driver_register' | 'add_station'
 
 interface AuthContextType {
   user: UserAccount | null

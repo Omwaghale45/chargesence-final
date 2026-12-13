@@ -12,6 +12,7 @@ import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { MOCK_DB } from '../data/mock-db'
 import { useAuth, INDORE_LANDMARKS, UserLocation } from '../context/AuthContext'
+import { getStations } from '../services/apiService'
 
 // Fix leaflet default icon
 try {
@@ -70,14 +71,31 @@ function MapViewCenterer({ center }: { center: [number, number] }) {
 
 export default function UserNearestStations() {
   const { userLocation, setUserLocation, user } = useAuth()
-  const { stations, pincodes, hotspots } = MOCK_DB
+  const { stations: fallbackStations, pincodes, hotspots } = MOCK_DB
   const navigate = useNavigate()
 
+  const [dbStations, setDbStations] = useState<any[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [filterType, setFilterType] = useState<'all' | 'fast' | 'available'>('all')
   const [locating, setLocating] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [selectedStation, setSelectedStation] = useState<any | null>(null)
+
+  useEffect(() => {
+    let active = true;
+    getStations({
+      lat: userLocation.lat,
+      lng: userLocation.lng,
+      radiusKm: 100,
+      q: searchQuery.trim() || undefined,
+      limit: 250,
+    }).then((rows) => {
+      if (active && Array.isArray(rows)) {
+        setDbStations(rows);
+      }
+    });
+    return () => { active = false; };
+  }, [userLocation.lat, userLocation.lng, searchQuery]);
 
   const [layers, setLayers] = useState({
     stations: true,
@@ -114,29 +132,46 @@ export default function UserNearestStations() {
   }
 
   const stationsWithDistance = useMemo(() => {
-    return stations.map(s => {
-      const pin = pincodes.find(p => p.id === s.pincodeId)
-      const dist = getDistanceKm(userLocation.lat, userLocation.lng, s.lat, s.lng)
-      
-      let isFast = false
-      try {
-        const types = JSON.parse(s.chargerTypes)
-        isFast = types.some((t: string) => t.includes('DC') || t.includes('150') || t.includes('50'))
-      } catch (e) {
-        isFast = true
-      }
+    const sourceList = dbStations.length > 0 ? dbStations : fallbackStations;
+    return sourceList
+      .filter((s) => (s.latitude ?? s.lat) != null && (s.longitude ?? s.lng) != null)
+      .map(s => {
+        const sLat = s.latitude ?? s.lat;
+        const sLng = s.longitude ?? s.lng;
+        const pin = pincodes.find(p => p.id === s.pincodeId)
+        const dist = getDistanceKm(userLocation.lat, userLocation.lng, sLat, sLng)
+        
+        let isFast = (s.powerKw ?? 0) >= 30
+        if (!isFast && s.chargerTypes) {
+          try {
+            const types = JSON.parse(s.chargerTypes)
+            isFast = types.some((t: string) => t.includes('DC') || t.includes('150') || t.includes('50'))
+          } catch (e) {
+            isFast = true
+          }
+        }
 
-      const availablePorts = Math.max(1, Math.round(s.portCount * (1 - s.dailyUtilization)))
+        const portCount = s.totalChargers ?? s.portCount ?? 4
+        const availablePorts = s.availableChargers ?? Math.max(1, Math.round(portCount * (1 - (s.dailyUtilization ?? 0.3))))
 
-      return {
-        ...s,
-        area: pin?.area || 'Indore Urban',
-        distanceKm: Math.round(dist * 10) / 10,
-        isFast,
-        availablePorts
-      }
-    }).sort((a, b) => a.distanceKm - b.distanceKm)
-  }, [stations, pincodes, userLocation])
+        return {
+          ...s,
+          lat: sLat,
+          lng: sLng,
+          operator: s.operator || (s.isRegistered ? 'Registered Partner' : 'Imported Directory Station'),
+          area: s.city || pin?.area || 'India EV Network',
+          portCount,
+          distanceKm: Math.round(dist * 10) / 10,
+          isFast,
+          availablePorts
+        }
+      }).sort((a, b) => {
+        const aReg = a.isRegistered ? 1 : 0;
+        const bReg = b.isRegistered ? 1 : 0;
+        if (aReg !== bReg) return bReg - aReg;
+        return a.distanceKm - b.distanceKm;
+      })
+  }, [dbStations, fallbackStations, pincodes, userLocation])
 
   const filteredStations = useMemo(() => {
     return stationsWithDistance.filter(s => {
@@ -219,8 +254,8 @@ export default function UserNearestStations() {
       {/* Main Grid: Left Interactive Map + Right Proximity Station List */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
-        {/* Interactive Leaflet Map (7 cols) */}
-        <div className="lg:col-span-7 flex flex-col gap-3">
+        {/* Interactive Leaflet Map (7 cols, right side) */}
+        <div className="lg:col-span-7 lg:order-2 flex flex-col gap-3">
           
           {/* Map Layer Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-white rounded-2xl border border-slate-200 text-xs shadow-sm">
@@ -388,8 +423,8 @@ export default function UserNearestStations() {
           </div>
         </div>
 
-        {/* Proximity-Sorted Stations List (5 cols) */}
-        <div className="lg:col-span-5 flex flex-col gap-3 max-h-[600px]">
+        {/* Proximity-Sorted Stations List (5 cols, left side) */}
+        <div className="lg:col-span-5 lg:order-1 flex flex-col gap-3 max-h-[600px]">
           
           {/* Search & Filter Bar */}
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col gap-2.5 shadow-sm">
@@ -481,7 +516,7 @@ export default function UserNearestStations() {
                       {station.isFast && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
                           <Zap size={10} className="text-amber-600" />
-                          Solar Active (-15% Tariff)
+                          Off-Peak Active (-15% Tariff)
                         </span>
                       )}
                     </div>

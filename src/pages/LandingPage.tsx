@@ -6,7 +6,7 @@ import {
   RotateCcw, AlertOctagon, SunDim, Car, Building2, Shield, User,
   ArrowRight, KeyRound, MapPin, CheckCircle2, Compass, Newspaper,
   Layers, Navigation, BookOpen, CreditCard, ShoppingBag, Flame,
-  Search, ArrowLeftRight, Check, Star, IndianRupee, ExternalLink, ArrowDown, Brain
+  Search, Check, Star, IndianRupee, ExternalLink, ArrowDown, Brain
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 
@@ -18,7 +18,7 @@ interface Node3D {
   baseY: number
   baseZ: number
   label: string
-  type: 'substation' | 'charging' | 'solar'
+  type: 'substation' | 'charging'
   status: 'optimal' | 'warning' | 'critical'
 }
 
@@ -63,17 +63,17 @@ export default function LandingPage() {
 
     const nodes: Node3D[] = []
     const nodeCount = stationDensity
-    const types: ('substation' | 'charging' | 'solar')[] = ['substation', 'charging', 'solar']
+    const types: ('substation' | 'charging')[] = ['substation', 'charging']
     const statuses: ('optimal' | 'warning' | 'critical')[] = ['optimal', 'warning', 'critical']
 
     const names = [
       'Vijay Nagar Smart Hub', 'Palasia EV Station', 'Super Corridor Giga Hub',
       'Rajwada MPPKVVCL Node', 'Chappan Dukan Power Link', 'Bhawarkua BRTS Charger',
       'Rau Bypass Substation', 'Sanwer Road Industrial Grid', 'Khajrana Fast Charger',
-      'Scheme 54 Solar Array', 'Scheme 140 Power Feed', 'Silicon City Smart Link',
+      'Scheme 54 Smart Hub', 'Scheme 140 Power Feed', 'Silicon City Smart Link',
       'Pologround Substation-2', 'Bengali Square EV Loop', 'Airport Road Node',
       'Mahalakshmi Nagar Hub', 'Treasure Island Charger', 'Brilliant Convention Centre Grid',
-      'Annapurna Solar Feed', 'Sapna Sangeeta Node'
+      'Annapurna Power Feed', 'Sapna Sangeeta Node'
     ]
 
     for (let i = 0; i < nodeCount; i++) {
@@ -177,8 +177,6 @@ export default function LandingPage() {
 
         if (p.node.type === 'substation') {
           ctx.fillStyle = '#059669' // Emerald
-        } else if (p.node.type === 'solar') {
-          ctx.fillStyle = '#D97706' // Amber
         } else {
           ctx.fillStyle = '#0891B2' // Cyan
         }
@@ -233,11 +231,8 @@ export default function LandingPage() {
           <nav className="hidden xl:flex items-center gap-1">
             {[
               { label: 'EV News', href: '/news', Icon: Newspaper },
-              { label: 'EV Catalog', href: '/ev-catalog', Icon: Car },
-              { label: 'Compare EVs', href: '/ev-compare', Icon: ArrowLeftRight },
               { label: 'EV Guides', href: '/guides', Icon: BookOpen },
-              { label: 'Ecopass Card', href: '/pass', Icon: CreditCard },
-              { label: 'Web Stories', href: '/stories', Icon: Sparkles },
+              { label: 'EV Station Proposals', href: '/proposals', Icon: MapPin },
             ].map(item => (
               <Link
                 key={item.label}
@@ -266,11 +261,8 @@ export default function LandingPage() {
         <div className="xl:hidden border-t border-slate-100 px-4 py-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none bg-slate-50/50">
           {[
             { label: 'EV News', href: '/news', Icon: Newspaper },
-            { label: 'EV Catalog', href: '/ev-catalog', Icon: Car },
-            { label: 'Compare EVs', href: '/ev-compare', Icon: ArrowLeftRight },
             { label: 'EV Guides', href: '/guides', Icon: BookOpen },
-            { label: 'Ecopass Card', href: '/pass', Icon: CreditCard },
-            { label: 'Web Stories', href: '/stories', Icon: Sparkles },
+            { label: 'EV Station Proposals', href: '/proposals', Icon: MapPin },
           ].map(item => (
             <Link
               key={item.label}
@@ -299,7 +291,7 @@ export default function LandingPage() {
               <span>•</span>
               <span>Mahindra XEV 9e 79 kWh flagship test drives open in Indore</span>
               <span>•</span>
-              <span>200 Net-Zero Solar EV Plazas commissioned by Indore Smart City Development</span>
+              <span>200 Smart Fast EV Plazas commissioned by Indore Smart City Development</span>
               <span>•</span>
               <span>Fleet V2G trial delivers ₹4,200/mo extra income per electric cab in MP</span>
             </div>
@@ -327,38 +319,23 @@ export default function LandingPage() {
               </h1>
 
               <p className="text-slate-600 text-base sm:text-lg leading-relaxed max-w-xl">
-                Explore 20+ Indian EVs, plan cross-state journeys, access 5,000+ chargers via <strong>ChargeSense Pass</strong>, read curated EV news, and power smart city grid resilience in Indore.
+                Plan cross-state EV journeys, read curated EV news, and power smart city grid resilience in Indore.
               </p>
 
               {/* Quick Feature Chips */}
               <div className="flex flex-wrap gap-2.5 pt-1">
-                <Link to="/ev-catalog" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-sm text-slate-700 hover:border-emerald-500 hover:text-emerald-700 text-xs font-semibold transition-all flex items-center gap-1.5">
-                  <Car className="w-4 h-4 text-emerald-600" /> Browse 20+ Indian EVs
-                </Link>
-                <Link to="/ev-compare" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-sm text-slate-700 hover:border-cyan-500 hover:text-cyan-700 text-xs font-semibold transition-all flex items-center gap-1.5">
-                  <ArrowLeftRight className="w-4 h-4 text-cyan-600" /> Compare Specs
-                </Link>
                 <Link to="/route-planner" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-sm text-slate-700 hover:border-purple-500 hover:text-purple-700 text-xs font-semibold transition-all flex items-center gap-1.5">
                   <Navigation className="w-4 h-4 text-purple-600" /> Highway Route Planner
                 </Link>
               </div>
 
-              {/* Explore Ecosystem & Jump to Directed Portals */}
+              {/* Jump to Directed Portals */}
               <div className="pt-4 flex flex-col sm:flex-row gap-3.5">
-                <Link
-                  to="/ev-catalog"
-                  className="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition-all shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2"
-                >
-                  <Car className="w-4 h-4" />
-                  <span>Explore EV Catalog</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-
                 <a
                   href="#portals"
-                  className="px-6 py-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-sm font-bold text-sm transition-all flex items-center justify-center gap-2"
+                  className="px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition-all shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2"
                 >
-                  <Zap className="w-4 h-4 text-purple-600" />
+                  <Zap className="w-4 h-4" />
                   <span>View Role Portals (Driver & Manager) ↓</span>
                 </a>
               </div>
@@ -371,7 +348,7 @@ export default function LandingPage() {
                 </div>
                 <div>
                   <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 font-space">{(counters.capacity / 1000).toFixed(1)} MW</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">Solar Grid Power</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">Clean Grid Power</div>
                 </div>
                 <div>
                   <div className="text-xl sm:text-2xl font-extrabold text-cyan-600 font-space">25k+</div>
@@ -408,10 +385,6 @@ export default function LandingPage() {
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-cyan-600" />
                     <span>Fast Plazas</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                    <span>Solar Synergies</span>
                   </div>
                 </div>
               </div>
@@ -525,169 +498,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 5. TOP ELECTRIC VEHICLES IN INDIA */}
-      <section className="py-16 border-b border-slate-200/80 bg-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-700 uppercase tracking-wider mb-2">
-                <Car className="w-3.5 h-3.5" />
-                Electric Vehicle Database
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-space">
-                Top Electric Vehicles in India
-              </h2>
-            </div>
-            <Link
-              to="/ev-catalog"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-600 hover:text-cyan-700 transition-colors"
-            >
-              <span>Explore All 20+ Vehicles</span>
-              <ChevronRight className="w-4 h-4" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              {
-                brand: 'Tata Motors',
-                model: 'Curvv EV',
-                type: 'Coupe SUV',
-                range: '502 km',
-                price: '₹17.49 - 21.99 L',
-                battery: '55 kWh',
-                image: 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=600&auto=format&fit=crop&q=80'
-              },
-              {
-                brand: 'MG Motor',
-                model: 'Windsor EV',
-                type: 'CUV (BaaS)',
-                range: '331 km',
-                price: '₹9.99 - 15.49 L',
-                battery: '38 kWh',
-                image: 'https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=600&auto=format&fit=crop&q=80'
-              },
-              {
-                brand: 'Mahindra',
-                model: 'XEV 9e',
-                type: 'Luxury SUV',
-                range: '650 km',
-                price: '₹21.90 - 29.50 L',
-                battery: '79 kWh',
-                image: 'https://images.unsplash.com/photo-1563720223185-11003d516935?w=600&auto=format&fit=crop&q=80'
-              },
-              {
-                brand: 'Ather Energy',
-                model: '450 Apex',
-                type: 'Smart Scooter',
-                range: '157 km',
-                price: '₹1.89 Lakh',
-                battery: '3.7 kWh',
-                image: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=600&auto=format&fit=crop&q=80'
-              }
-            ].map((car, idx) => (
-              <Link
-                key={idx}
-                to="/ev-catalog"
-                className="group rounded-2xl bg-white border border-slate-200 hover:border-cyan-500 hover:shadow-md p-4 transition-all duration-300 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="relative h-40 rounded-xl overflow-hidden mb-3 bg-slate-100">
-                    <img
-                      src={car.image}
-                      alt={car.model}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded text-[10px] font-bold bg-white/90 backdrop-blur text-cyan-800 border border-cyan-200">
-                      {car.type}
-                    </span>
-                  </div>
-
-                  <div className="text-[11px] text-slate-500 font-semibold">{car.brand}</div>
-                  <h3 className="text-base font-bold text-slate-900 group-hover:text-cyan-700 transition-colors">
-                    {car.model}
-                  </h3>
-
-                  <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100 text-[11px]">
-                    <div>
-                      <span className="text-slate-400 block">ARAI Range</span>
-                      <span className="font-bold text-slate-800">{car.range}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Battery Pack</span>
-                      <span className="font-bold text-emerald-600">{car.battery}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900">{car.price}</span>
-                  <span className="text-xs text-cyan-600 font-bold group-hover:translate-x-1 transition-transform">Specs →</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 6. CHARGESENSE PASS BANNER */}
-      <section className="py-16 bg-slate-50/80 border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl bg-gradient-to-r from-emerald-700 via-teal-800 to-slate-900 p-8 sm:p-12 flex flex-col lg:flex-row items-center justify-between gap-8 shadow-xl text-white">
-            <div className="space-y-4 max-w-xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur text-emerald-200 text-xs font-bold uppercase tracking-wider">
-                <CreditCard className="w-3.5 h-3.5" />
-                ChargeSense Pass • Universal EV Card
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-white font-space leading-tight">
-                One Digital Card for All Public EV Chargers in MP
-              </h2>
-              <p className="text-emerald-100 text-sm sm:text-base leading-relaxed">
-                Recharge with UPI, tap-to-charge at 5,000+ interoperable public chargers (Tata Power, Ather, Kazam, ChargeSense), and earn flat 15% Green Cashback during solar hours.
-              </p>
-              <div className="pt-2 flex flex-wrap gap-4">
-                <Link
-                  to="/pass"
-                  className="px-6 py-3 rounded-xl bg-white text-slate-950 font-bold text-xs hover:bg-emerald-50 transition-all shadow-md flex items-center gap-2"
-                >
-                  <Zap className="w-4 h-4 text-emerald-600" />
-                  <span>Activate Free Digital Pass</span>
-                </Link>
-                <Link
-                  to="/partner"
-                  className="px-6 py-3 rounded-xl bg-black/40 hover:bg-black/60 text-white font-semibold text-xs border border-white/20 transition-all flex items-center gap-2"
-                >
-                  <Building2 className="w-4 h-4 text-emerald-300" />
-                  <span>Install Charger at Your Land</span>
-                </Link>
-              </div>
-            </div>
-
-            {/* Visual Digital Card Preview */}
-            <div className="w-full lg:w-96 rounded-2xl p-6 bg-gradient-to-tr from-emerald-500 via-teal-600 to-slate-800 border border-white/30 shadow-2xl text-white space-y-6">
-              <div className="flex items-center justify-between">
-                <span className="font-extrabold text-sm font-space tracking-wider">ChargeSense PASS</span>
-                <span className="text-[10px] px-2 py-0.5 rounded bg-black/40 text-emerald-200 font-mono font-bold">RFID • UPI</span>
-              </div>
-              <div className="font-mono text-xs tracking-widest text-emerald-100">
-                CS-IND-9482-6102
-              </div>
-              <div className="flex items-end justify-between pt-2 border-t border-white/20">
-                <div>
-                  <div className="text-[9px] text-emerald-200 uppercase">Cardholder</div>
-                  <div className="text-xs font-bold">MP ELECTRIC FLEET</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-[9px] text-emerald-200 uppercase">Live Balance</div>
-                  <div className="text-base font-extrabold font-mono text-white">₹2,450</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 7. TWO ROLE ACCESS HUBS */}
+      {/* 5. TWO ROLE ACCESS HUBS */}
       <section id="portals" className="py-20 border-b border-slate-200/80 bg-white scroll-mt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
@@ -701,7 +512,7 @@ export default function LandingPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto gap-8">
             
-            {/* 1. Driver Portal */}
+            {/* 1. EV Owner Portal */}
             <div className="rounded-3xl bg-white border border-slate-200 hover:border-emerald-500 p-8 flex flex-col justify-between transition-all shadow-sm hover:shadow-xl">
               <div className="space-y-4">
                 <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -709,9 +520,9 @@ export default function LandingPage() {
                 </div>
                 <div>
                   <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider">For Citizens & Fleets</span>
-                  <h3 className="text-xl font-bold text-slate-900 mt-1">EV Driver Portal</h3>
+                  <h3 className="text-xl font-bold text-slate-900 mt-1">EV Owner</h3>
                   <p className="text-slate-600 text-xs sm:text-sm mt-2 leading-relaxed">
-                    Live Indore station map, fast slot booking, UPI receipts, V2G battery health monitor, and real-time TOD green pricing.
+                    Live station map, fast slot booking, tax invoices, and real-time TOD green pricing.
                   </p>
                 </div>
                 <ul className="space-y-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
@@ -719,24 +530,33 @@ export default function LandingPage() {
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Nearest Charger GPS Routing
                   </li>
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Digital Passes & GST Receipts
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Digital Passes &amp; GST Receipts
                   </li>
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Automatic Solar Discounts
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Automatic Off-Peak Discounts
                   </li>
                 </ul>
               </div>
 
-              <button
-                onClick={() => handleOpenAuth('user')}
-                className="mt-8 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer"
-              >
-                <span>Enter Driver Portal</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              <div className="mt-8 space-y-2.5">
+                <button
+                  onClick={() => handleOpenAuth('user')}
+                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer"
+                >
+                  <span>Owner Login</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => (user && role === 'user' ? navigate('/user/profile') : openLoginModal('driver_register'))}
+                  className="w-full py-2 text-center text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
+                >
+                  Create New EV Owner →
+                </button>
+              </div>
             </div>
 
-            {/* 2. Station Manager Portal */}
+            {/* 2. EV Station Portal */}
             <div className="rounded-3xl bg-white border border-slate-200 hover:border-purple-500 p-8 flex flex-col justify-between transition-all shadow-sm hover:shadow-xl">
               <div className="space-y-4">
                 <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center">
@@ -744,17 +564,17 @@ export default function LandingPage() {
                 </div>
                 <div>
                   <span className="text-xs font-bold text-purple-600 uppercase tracking-wider">For Hub Operators</span>
-                  <h3 className="text-xl font-bold text-slate-900 mt-1">Station Operations Hub</h3>
+                  <h3 className="text-xl font-bold text-slate-900 mt-1">EV Station</h3>
                   <p className="text-slate-600 text-xs sm:text-sm mt-2 leading-relaxed">
-                    24h feeder forecasting, RL dynamic pricing, solar synergy optimization, transformer alerts, and expansion ROI plans.
+                    RL dynamic pricing, GNN station placement, PI-LSTM demand forecasting, and transformer load alerts.
                   </p>
                 </div>
                 <ul className="space-y-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-purple-600" /> PINN & RL Load Scheduling
+                    <CheckCircle2 className="w-4 h-4 text-purple-600" /> Grid Monitoring &amp; RL Load Scheduling
                   </li>
                   <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-purple-600" /> Solar Rooftop Feed Optimization
+                    <CheckCircle2 className="w-4 h-4 text-purple-600" /> GNN Spatial Substation Placement
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-purple-600" /> Transformer Degradation Guard
@@ -762,13 +582,22 @@ export default function LandingPage() {
                 </ul>
               </div>
 
-              <button
-                onClick={() => handleOpenAuth('station_manager')}
-                className="mt-8 w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-purple-500/20 cursor-pointer"
-              >
-                <span>Enter Manager Hub</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              <div className="mt-8 space-y-2.5">
+                <button
+                  onClick={() => handleOpenAuth('station_manager')}
+                  className="w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-purple-500/20 cursor-pointer"
+                >
+                  <span>Manage Station</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(user && role === 'station_manager' ? '/manager/add-station' : '/add-station')}
+                  className="w-full py-2 text-center text-xs font-bold text-purple-700 hover:text-purple-800 hover:underline cursor-pointer"
+                >
+                  Add New EV Station →
+                </button>
+              </div>
             </div>
 
           </div>
@@ -800,18 +629,13 @@ export default function LandingPage() {
               <div className="text-slate-900 font-bold text-xs uppercase tracking-wider">EV Platform</div>
               <ul className="space-y-1.5">
                 <li><Link to="/news" className="hover:text-emerald-600 transition-colors">EV News Hub</Link></li>
-                <li><Link to="/ev-catalog" className="hover:text-emerald-600 transition-colors">Vehicle Catalog</Link></li>
-                <li><Link to="/ev-compare" className="hover:text-emerald-600 transition-colors">Compare EVs</Link></li>
                 <li><Link to="/route-planner" className="hover:text-emerald-600 transition-colors">Route Planner</Link></li>
-                <li><Link to="/stories" className="hover:text-emerald-600 transition-colors">Quick Bites</Link></li>
               </ul>
             </div>
 
             <div className="space-y-2.5">
               <div className="text-slate-900 font-bold text-xs uppercase tracking-wider">Charging</div>
               <ul className="space-y-1.5">
-                <li><Link to="/pass" className="hover:text-emerald-600 transition-colors">ChargeSense Pass</Link></li>
-                <li><Link to="/accessories" className="hover:text-emerald-600 transition-colors">EV Accessories</Link></li>
                 <li><Link to="/partner" className="hover:text-emerald-600 transition-colors">Install EV Charger</Link></li>
                 <li><Link to="/guides" className="hover:text-emerald-600 transition-colors">Subsidy Guide</Link></li>
                 <li><Link to="/about" className="hover:text-emerald-600 transition-colors">About Mission</Link></li>

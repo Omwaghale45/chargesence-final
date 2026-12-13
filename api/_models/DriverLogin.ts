@@ -7,7 +7,7 @@ export interface IDriverLogin extends Document {
   phone?: string;
   vehicleModel?: string;
   batteryCapacityKwh?: number;
-  loginMethod: 'CLERK' | 'EMAIL' | 'DEV_BYPASS';
+  loginMethod: 'CLERK' | 'EMAIL' | 'DEV_BYPASS' | 'LOCAL_REGISTER';
   ipAddress?: string;
   userAgent?: string;
   timestamp: Date;
@@ -20,7 +20,7 @@ const DriverLoginSchema = new Schema<IDriverLogin>({
   phone: { type: String },
   vehicleModel: { type: String, default: 'Tata Nexon EV Max' },
   batteryCapacityKwh: { type: Number, default: 40.5 },
-  loginMethod: { type: String, enum: ['CLERK', 'EMAIL', 'DEV_BYPASS'], default: 'CLERK' },
+  loginMethod: { type: String, enum: ['CLERK', 'EMAIL', 'DEV_BYPASS', 'LOCAL_REGISTER'], default: 'CLERK' },
   ipAddress: { type: String },
   userAgent: { type: String },
   timestamp: { type: Date, default: Date.now },

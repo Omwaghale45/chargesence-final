@@ -1,5 +1,9 @@
+import bcrypt from 'bcryptjs';
 import connectToDatabase from '../_utils/db';
 import ManagerLogin from '../_models/ManagerLogin';
+import User from '../_models/User';
+import Station from '../_models/Station';
+import { signAppToken } from '../_utils/auth';
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -21,41 +25,96 @@ export default async function handler(req: any, res: any) {
 
   if (req.method === 'POST') {
     try {
-      const { username, password } = req.body;
+      const { username, password } = req.body ?? {};
+      const identifier = String(username || '').trim();
+      const rawPassword = String(password || '');
 
-      const isSuccess = username === 'dodothecat97' && password === 'dodo9797';
+      let isSuccess = false;
+      let matchedStation: any = null;
 
-      // Log manager login attempt in ManagerLogin collection in MongoDB
+      // 1. Check built-in master manager account
+      if (identifier.toLowerCase() === 'dodothecat97' && rawPassword === 'dodo9797') {
+        isSuccess = true;
+      } else if (identifier && rawPassword) {
+        // 2. Check registered station credentials stored in MongoDB `stations`
+        const station: any = await Station.findOne({
+          isRegistered: true,
+          $or: [
+            { stationUsername: identifier },
+            { id: identifier },
+            { name: identifier },
+          ],
+        }).select('+stationPasswordHash');
+
+        if (station?.stationPasswordHash) {
+          const passwordMatches = await bcrypt.compare(rawPassword, station.stationPasswordHash);
+          if (passwordMatches) {
+            isSuccess = true;
+            matchedStation = station;
+          }
+        }
+      }
+
       const logRecord = await ManagerLogin.create({
-        username: username || 'unknown',
+        username: identifier || 'unknown',
         role: 'station_manager',
         authMethod: 'CREDENTIALS',
         success: isSuccess,
         ipAddress: req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1',
         userAgent: req.headers['user-agent'] || '',
-        timestamp: new Date()
+        timestamp: new Date(),
       });
 
       if (!isSuccess) {
         return res.status(401).json({
           success: false,
-          message: 'Invalid manager credentials. Access restricted to authorized MPPKVVCL managers.'
+          message: 'Invalid station username or password. Access restricted to registered station managers.',
         });
       }
+
+      const managerEmail = matchedStation
+        ? `${(matchedStation.stationUsername || matchedStation.id).toLowerCase().replace(/[^a-z0-9._-]/g, '')}@station.chargesense.ai`
+        : 'manager.indore@mppkvvcl.gov.in';
+
+      const managerUser = await User.findOneAndUpdate(
+        { email: managerEmail },
+        {
+          $set: {
+            username: matchedStation ? (matchedStation.stationUsername || matchedStation.id) : 'dodothecat97',
+            name: matchedStation ? `${matchedStation.name} Manager` : 'MPPKVVCL Station Manager',
+            role: 'station_manager',
+            ...(matchedStation ? { managedStationIds: [matchedStation.id] } : {}),
+          },
+          $setOnInsert: {
+            email: managerEmail,
+          },
+        },
+        { upsert: true, new: true }
+      );
+
+      const token = signAppToken({
+        userId: String(managerUser._id),
+        email: managerUser.email,
+        role: 'station_manager',
+      });
 
       return res.status(200).json({
         success: true,
         message: 'Manager authenticated and session logged to MongoDB Atlas',
+        token,
         user: {
-          id: 'mgr-dodothecat97',
-          name: 'MPPKVVCL Station Manager',
-          email: 'manager.indore@mppkvvcl.gov.in',
-          role: 'station_manager'
+          id: matchedStation ? `mgr-${matchedStation.id}` : 'mgr-dodothecat97',
+          username: managerUser.username,
+          name: managerUser.name,
+          email: managerUser.email,
+          role: 'station_manager',
+          organization: matchedStation ? (matchedStation.operator || matchedStation.name) : 'ChargeZone Indore Grid Operations',
+          managedStationIds: matchedStation ? [matchedStation.id] : [],
+          stationNames: matchedStation ? [matchedStation.name] : ['Vijay Nagar Hub', 'Scheme 54 FastCharge', 'Old Palasia EV Point'],
         },
-        logId: logRecord._id
+        logId: logRecord._id,
       });
     } catch (error: any) {
-      console.error('Manager login error:', error);
       return res.status(500).json({ success: false, message: error.message });
     }
   }

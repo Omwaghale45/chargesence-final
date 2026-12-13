@@ -1,28 +1,23 @@
 import { useState, useEffect } from 'react'
 import { Routes, Route, Link, useLocation, useNavigate, Navigate } from 'react-router-dom'
 import { 
-  LayoutDashboard, LineChart, Zap, Map as MapIcon, List, ZapIcon, 
-  Activity, IndianRupee, Users, 
-  Brain, Sun, Battery, AlertTriangle, Calendar, Network, FlaskConical, 
-  Menu, X, Car, Building2, User, LogOut,
-  Sparkles, Sliders, MapPin, Compass, Navigation, 
-  CheckCircle2, Newspaper, BookOpen,
-  CreditCard, ShoppingBag, ArrowLeftRight, ArrowRight
+  LayoutDashboard, Zap, ZapIcon, 
+  Activity, 
+  Brain, AlertTriangle, Calendar, Network, FlaskConical, 
+  Menu, X, Building2, User, LogOut,
+  MapPin, Compass, 
+  Newspaper, BookOpen,
+  ArrowRight, ShieldCheck
 } from 'lucide-react'
 import { clsx } from 'clsx'
 
 import LandingPage from './pages/LandingPage'
 import Dashboard from './pages/Dashboard'
-import Forecast from './pages/Forecast'
-import PlanGenerator from './pages/PlanGenerator'
-import MapViewer from './pages/MapViewer'
-import ProposalsList from './pages/ProposalsList'
 import BaselineComparison from './pages/BaselineComparison'
 import GridAnalytics from './pages/GridAnalytics'
 import ROIBenchmark from './pages/ROIBenchmark'
 import ApprovalWorkflow from './pages/ApprovalWorkflow'
 import RLScheduling from './pages/RLScheduling'
-import SolarSynergy from './pages/SolarSynergy'
 import LoadSheddingAlerts from './pages/LoadSheddingAlerts'
 import SlotBooking from './pages/SlotBooking'
 import GNNPlacement from './pages/GNNPlacement'
@@ -30,23 +25,24 @@ import PINNForecast from './pages/PINNForecast'
 import AIModelsHub from './pages/AIModelsHub'
 import GeminiChat from './components/GeminiChat'
 import LoginModal from './components/LoginModal'
+import HomepagePublicSections from './components/HomepagePublicSections'
 
 // Driver Role Pages
 import UserNearestStations from './pages/UserNearestStations'
 import UserBookings from './pages/UserBookings'
-import UserEcoPassCard from './pages/UserEcoPassCard'
+import DriverProfile from './pages/DriverProfile'
+
+// Manager Role Pages
+import ManagerAddStation from './pages/ManagerAddStation'
+import ManagerGridMonitoring from './pages/ManagerGridMonitoring'
+import SlotBookingVerification from './pages/SlotBookingVerification'
 
 // Public Feature Pages
-import EVCatalog from './pages/EVCatalog'
-import EVComparator from './pages/EVComparator'
 import EVJourneyPlanner from './pages/EVJourneyPlanner'
 import { EVNewsHub } from './pages/EVNewsHub'
 import { EVKnowledgeCenter } from './pages/EVKnowledgeCenter'
-import { ChargeSensePass } from './pages/ChargeSensePass'
 import { BecomePartner } from './pages/BecomePartner'
 import ManagerEcochargerROI from './pages/ManagerEcochargerROI'
-import { EVAccessories } from './pages/EVAccessories'
-import { QuickBites } from './pages/QuickBites'
 import { AboutChargeSense } from './pages/AboutChargeSense'
 
 import { useAuth } from './context/AuthContext'
@@ -63,7 +59,7 @@ function ProtectedDriverRoute({ children }: { children: React.ReactNode }) {
             <ZapIcon className="text-emerald-600" size={26} />
           </div>
           <h2 className="text-lg font-bold text-slate-900">EV Driver Sign In Required</h2>
-          <p className="text-sm text-slate-500">Please authenticate with Clerk to access EV charging services, bookings, and passes.</p>
+          <p className="text-sm text-slate-500">Please authenticate with Clerk to access EV charging services and bookings.</p>
           <button
             onClick={() => openLoginModal('driver_clerk')}
             className="w-full px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm transition-all shadow-md shadow-emerald-500/20 cursor-pointer"
@@ -116,11 +112,8 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
 
   const navLinks = [
     { label: 'EV News', href: '/news', icon: Newspaper },
-    { label: 'EV Catalog', href: '/ev-catalog', icon: Car },
-    { label: 'Compare EVs', href: '/ev-compare', icon: ArrowLeftRight },
     { label: 'EV Guides', href: '/guides', icon: BookOpen },
-    { label: 'Ecopass Card', href: '/pass', icon: CreditCard },
-    { label: 'Web Stories', href: '/stories', icon: Sparkles },
+    { label: 'EV Station Proposals', href: '/proposals', icon: MapPin },
   ]
 
   return (
@@ -250,7 +243,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
             </div>
             <div className="space-y-2">
               <div className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">EV Hub</div>
-              {[['EV Catalog', '/ev-catalog'], ['Compare EVs', '/ev-compare'], ['ChargeSense Ecopass', '/pass'], ['Ecocharger Host', '/partner'], ['EV Guides', '/guides']].map(([l,h]) => (
+              {[['Ecocharger Host', '/partner'], ['EV Guides', '/guides']].map(([l,h]) => (
                 <Link key={l} to={h} className="block text-xs text-slate-500 hover:text-emerald-600 transition-colors">{l}</Link>
               ))}
             </div>
@@ -292,13 +285,11 @@ export default function App() {
   }
 
   const PUBLIC_ROUTES = [
-    '/ev-catalog', '/ev-compare', '/news',
-    '/guides', '/pass', '/stories', '/about',
+    '/news', '/guides', '/proposals', '/add-station', '/about',
     '/models', '/ai-lab'
   ]
 
   // /partner is public for guests and EV drivers, but managers get the internal portal page
-  // /pass is always public showcasing Ecopass product info across all roles
   const isPublicPage = 
     PUBLIC_ROUTES.includes(location.pathname) ||
     (location.pathname === '/partner' && role !== 'station_manager')
@@ -318,13 +309,11 @@ export default function App() {
     return (
       <PublicLayout>
         <Routes>
-          <Route path="/ev-catalog" element={<EVCatalog />} />
-          <Route path="/ev-compare" element={<EVComparator />} />
           <Route path="/news" element={<EVNewsHub />} />
           <Route path="/guides" element={<EVKnowledgeCenter />} />
-          <Route path="/pass" element={<ChargeSensePass />} />
+          <Route path="/proposals" element={<><HomepagePublicSections onlyProposals /><div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16"><GNNPlacement /></div></>} />
+          <Route path="/add-station" element={<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"><ManagerAddStation /></div>} />
           <Route path="/partner" element={<BecomePartner />} />
-          <Route path="/stories" element={<QuickBites />} />
           <Route path="/about" element={<AboutChargeSense />} />
           <Route path="/models" element={<AIModelsHub />} />
           <Route path="/ai-lab" element={<AIModelsHub />} />
@@ -352,9 +341,8 @@ export default function App() {
           items: [
             { name: 'Nearest Stations & Map', href: '/user/nearest', icon: Compass },
             { name: 'Book Charging Slot', href: '/booking', icon: Calendar },
-            { name: 'Ecopass Smart Card', href: '/user/pass', icon: CreditCard },
             { name: 'My Passes & Tax Invoices', href: '/user/bookings', icon: ZapIcon },
-            { name: 'EV Accessories', href: '/accessories', icon: ShoppingBag },
+            { name: 'Account', href: '/user/profile', icon: User },
           ]
         }
       ]
@@ -365,24 +353,19 @@ export default function App() {
         label: 'STATION OPERATIONS',
         items: [
           { name: 'Hub Dashboard', href: '/dashboard', icon: LayoutDashboard },
-          { name: '24h Feeder Forecast', href: '/forecast', icon: LineChart },
-          { name: 'Plan Expansion', href: '/plan', icon: Zap },
-          { name: 'My Stations Map', href: '/map', icon: MapIcon },
-          { name: 'Submit Proposals', href: '/proposals', icon: List },
+          { name: 'Slot Booking Verification', href: '/manager/slot-verification', icon: ShieldCheck },
         ]
       },
       {
         label: 'ANALYTICS & TELEMETRY',
         items: [
-          { name: 'Grid Feeder Health', href: '/grid', icon: Activity },
-          { name: 'Feeder Load Alerts', href: '/alerts', icon: AlertTriangle },
+          { name: 'Grid Feeder Health & Alerts', href: '/grid', icon: Activity },
         ]
       },
       {
         label: 'RESEARCH & ALGORITHMS',
         items: [
           { name: 'RL Scheduling', href: '/rl', icon: Brain },
-          { name: 'Solar Synergy', href: '/solar', icon: Sun },
           { name: 'GNN Placement', href: '/gnn', icon: Network },
           { name: 'PINN Forecast', href: '/pinn', icon: FlaskConical },
         ]
@@ -584,21 +567,18 @@ export default function App() {
               {/* EV Driver Routes — require Clerk sign-in */}
               <Route path="/user/nearest" element={<ProtectedDriverRoute><UserNearestStations /></ProtectedDriverRoute>} />
               <Route path="/booking" element={<ProtectedDriverRoute><SlotBooking /></ProtectedDriverRoute>} />
-              <Route path="/user/pass" element={<ProtectedDriverRoute><UserEcoPassCard /></ProtectedDriverRoute>} />
               <Route path="/user/bookings" element={<ProtectedDriverRoute><UserBookings /></ProtectedDriverRoute>} />
+              <Route path="/user/profile" element={<ProtectedDriverRoute><DriverProfile /></ProtectedDriverRoute>} />
               <Route path="/route-planner" element={<ProtectedDriverRoute><EVJourneyPlanner /></ProtectedDriverRoute>} />
-              <Route path="/accessories" element={<ProtectedDriverRoute><EVAccessories /></ProtectedDriverRoute>} />
-              <Route path="/map" element={role === 'user' ? <ProtectedDriverRoute><UserNearestStations /></ProtectedDriverRoute> : <ProtectedManagerRoute><MapViewer /></ProtectedManagerRoute>} />
 
               {/* Station Manager Routes — require manager credentials */}
               <Route path="/dashboard" element={<ProtectedManagerRoute><Dashboard /></ProtectedManagerRoute>} />
-              <Route path="/forecast" element={<ProtectedManagerRoute><Forecast /></ProtectedManagerRoute>} />
+              <Route path="/manager/slot-verification" element={<ProtectedManagerRoute><SlotBookingVerification /></ProtectedManagerRoute>} />
+              <Route path="/manager/add-station" element={<ProtectedManagerRoute><ManagerAddStation /></ProtectedManagerRoute>} />
               <Route path="/partner" element={<ProtectedManagerRoute><ManagerEcochargerROI /></ProtectedManagerRoute>} />
-              <Route path="/plan" element={<ProtectedManagerRoute><PlanGenerator /></ProtectedManagerRoute>} />
-              <Route path="/proposals" element={<ProtectedManagerRoute><ProposalsList /></ProtectedManagerRoute>} />
-              <Route path="/grid" element={<ProtectedManagerRoute><GridAnalytics /></ProtectedManagerRoute>} />
+              <Route path="/grid" element={<ProtectedManagerRoute><ManagerGridMonitoring /></ProtectedManagerRoute>} />
               <Route path="/roi" element={<ProtectedManagerRoute><ROIBenchmark /></ProtectedManagerRoute>} />
-              <Route path="/alerts" element={<ProtectedManagerRoute><LoadSheddingAlerts /></ProtectedManagerRoute>} />
+              <Route path="/alerts" element={<Navigate to="/grid" replace />} />
               <Route path="/approval" element={<ProtectedManagerRoute><ApprovalWorkflow /></ProtectedManagerRoute>} />
               <Route path="/baseline" element={<ProtectedManagerRoute><BaselineComparison /></ProtectedManagerRoute>} />
 
@@ -606,7 +586,6 @@ export default function App() {
               <Route path="/models" element={<AIModelsHub />} />
               <Route path="/ai-lab" element={<AIModelsHub />} />
               <Route path="/rl" element={<ProtectedManagerRoute><RLScheduling /></ProtectedManagerRoute>} />
-              <Route path="/solar" element={<ProtectedManagerRoute><SolarSynergy /></ProtectedManagerRoute>} />
               <Route path="/gnn" element={<ProtectedManagerRoute><GNNPlacement /></ProtectedManagerRoute>} />
               <Route path="/pinn" element={<ProtectedManagerRoute><PINNForecast /></ProtectedManagerRoute>} />
 

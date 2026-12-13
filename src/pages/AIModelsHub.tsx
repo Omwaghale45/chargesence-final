@@ -1,60 +1,41 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Link } from 'react-router-dom'
 import {
-  Brain, Database, Cpu, Activity, TrendingUp, Sun, BatteryCharging,
-  Layers, CheckCircle2, ShieldCheck, Zap, Sparkles, FileText,
-  BarChart3, LineChart as LineChartIcon, Sliders, ChevronRight, Info,
-  Award, ArrowDown, Gauge
+  Brain, Database, Cpu, CheckCircle2, Sparkles,
+  BarChart3, Award
 } from 'lucide-react'
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, Legend, ReferenceLine, AreaChart, Area
 } from 'recharts'
+import gnnSitingData from '../data/gnn_siting_results.json'
+import rlScheduleData from '../data/rl_optimal_tariff_schedule.json'
+import rlSummaryData from '../data/rl_training_summary.json'
+import { runPILSTMInference } from '../services/pinnInference'
 
-// 1. PINN Forecast Comparison Plot Data (24h Extreme Summer Heatwave)
-const PINN_PLOT_DATA = [
-  { hour: '00:00', actual: 320, standardDNN: 345, pinn: 324, limit: 902.5 },
-  { hour: '02:00', actual: 260, standardDNN: 290, pinn: 265, limit: 902.5 },
-  { hour: '04:00', actual: 270, standardDNN: 285, pinn: 272, limit: 902.5 },
-  { hour: '06:00', actual: 340, standardDNN: 380, pinn: 345, limit: 902.5 },
-  { hour: '08:00', actual: 620, standardDNN: 710, pinn: 628, limit: 902.5 },
-  { hour: '10:00', actual: 660, standardDNN: 780, pinn: 668, limit: 902.5 },
-  { hour: '12:00', actual: 850, standardDNN: 1040, pinn: 858, limit: 902.5 }, // Standard DNN violates physics!
-  { hour: '14:00', actual: 890, standardDNN: 1120, pinn: 895, limit: 902.5 }, // Standard DNN trips transformer
-  { hour: '16:00', actual: 780, standardDNN: 920, pinn: 786, limit: 902.5 },
-  { hour: '18:00', actual: 920, standardDNN: 1180, pinn: 901, limit: 902.5 }, // Heatwave evening surge
-  { hour: '20:00', actual: 940, standardDNN: 1210, pinn: 902, limit: 902.5 },
-  { hour: '22:00', actual: 680, standardDNN: 790, pinn: 685, limit: 902.5 },
-]
+// Forecast plot runs the imported PI-LSTM weights over 24 hourly feature windows.
+const PINN_PLOT_DATA = Array.from({ length: 24 }, (_, hour) => {
+  const sequence = Array.from({ length: 24 }, (_, i) => {
+    const h = (hour - 23 + i + 24 * 7) % 24
+    const angle = (h - 8) / 12 * Math.PI
+    const daylightFactor = h >= 6 && h <= 18 ? Math.max(0, Math.sin((h - 6) / 12 * Math.PI) * 0.95) : 0
+    const evFleet = [120, 90, 70, 60, 80, 160, 380, 650, 780, 820, 800, 750, 730, 720, 760, 840, 920, 980, 940, 810, 620, 480, 320, 210][h]
+    return [Math.sin(2 * Math.PI * h / 24), Math.cos(2 * Math.PI * h / 24), 4, 36 + 8 * Math.sin(angle), 25, daylightFactor, evFleet]
+  })
+  const forecast = runPILSTMInference(sequence)
+  return { hour: `${String(hour).padStart(2, '0')}:00`, forecast: forecast.predictedDemandKw, rawForecast: forecast.rawPredictedDemandKw }
+})
 
 // 2. GNN Siting Ranking Data
-const GNN_PLOT_DATA = [
-  { area: 'Super Corridor SEZ', gnnScore: 60.0, greedyScore: 42.0, headroomMW: 6.2 },
-  { area: 'Vijay Nagar Scheme 54', gnnScore: 58.2, greedyScore: 68.0, headroomMW: 4.3 },
-  { area: 'Palasia Commercial Hub', gnnScore: 57.5, greedyScore: 64.0, headroomMW: 3.4 },
-  { area: 'Rajwada MG Road', gnnScore: 57.4, greedyScore: 72.0, headroomMW: 3.6 },
-  { area: 'Rau Bypass Hub', gnnScore: 56.9, greedyScore: 38.0, headroomMW: 4.5 },
-  { area: 'Bhawarkua University', gnnScore: 55.8, greedyScore: 50.0, headroomMW: 3.0 },
-  { area: 'Pologround Industrial', gnnScore: 54.2, greedyScore: 59.0, headroomMW: 6.0 },
-  { area: 'Annapurna Residential', gnnScore: 52.1, greedyScore: 35.0, headroomMW: 2.7 },
-]
+const GNN_PLOT_DATA = gnnSitingData.slice(0, 8).map(row => ({
+  area: row.ward_name, gnnScore: row.gnn_siting_score, greedyScore: row.greedy_baseline_score,
+  headroomMW: row.safety_headroom_kw / 1000,
+}))
 
 // 3. RL Dynamic Tariff & Peak Load Shifting Data
-const RL_PLOT_DATA = [
-  { hour: '00:00', baseline: 320, shifted: 400, tariff: 8.20 },
-  { hour: '03:00', baseline: 250, shifted: 330, tariff: 8.20 },
-  { hour: '06:00', baseline: 480, shifted: 560, tariff: 8.20 },
-  { hour: '09:00', baseline: 640, shifted: 640, tariff: 11.00 },
-  { hour: '11:00', baseline: 680, shifted: 840, tariff: 5.80 }, // Solar incentive window (+160 kW)
-  { hour: '13:00', baseline: 670, shifted: 830, tariff: 5.80 },
-  { hour: '15:00', baseline: 620, shifted: 780, tariff: 5.80 },
-  { hour: '18:00', baseline: 830, shifted: 645, tariff: 17.80 }, // Evening peak shaved (-185 kW)
-  { hour: '19:00', baseline: 860, shifted: 675, tariff: 17.80 },
-  { hour: '20:00', baseline: 810, shifted: 625, tariff: 17.80 },
-  { hour: '21:00', baseline: 720, shifted: 535, tariff: 17.80 },
-  { hour: '23:00', baseline: 410, shifted: 490, tariff: 8.20 },
-]
+const RL_PLOT_DATA = rlScheduleData.filter((_, index) => index % 2 === 0).map(row => ({
+  hour: row.time_slot, baseline: row.baseline_load_kw, shifted: row.shifted_load_kw, tariff: row.optimal_tariff_inr,
+}))
 
 // 4. V2G 10-Year Lifecycle Progression Data
 const V2G_PLOT_DATA = [
@@ -66,20 +47,9 @@ const V2G_PLOT_DATA = [
   { year: 'Yr 10', soh: 98.9, grossRev: 13.96, degCost: 0.07, netSurplus: 13.89 },
 ]
 
-// 5. Solar Synergy Index (SSI) Leaderboard Data
-const SOLAR_PLOT_DATA = [
-  { area: 'Super Corridor SEZ', ssi: 94.3, ghi: 5.85, type: 'Solar-First' },
-  { area: 'Vijay Nagar Scheme 54', ssi: 90.6, ghi: 5.62, type: 'Solar-First' },
-  { area: 'Rau AB Road Bypass', ssi: 88.4, ghi: 5.75, type: 'Solar-First' },
-  { area: 'Palasia Commercial', ssi: 82.0, ghi: 5.25, type: 'Solar-First' },
-  { area: 'Pologround Industrial', ssi: 80.8, ghi: 5.40, type: 'Solar-First' },
-  { area: 'Bhawarkua University', ssi: 77.2, ghi: 5.15, type: 'Solar-First' },
-  { area: 'Annapurna Zone', ssi: 70.5, ghi: 5.05, type: 'Grid-Support' },
-  { area: 'Rajwada MG Road', ssi: 69.0, ghi: 4.95, type: 'Grid-Support' },
-]
-
 export default function AIModelsHub() {
-  const [activeModelPlot, setActiveModelPlot] = useState<'pinn' | 'gnn' | 'rl' | 'v2g' | 'solar'>('pinn')
+  const [activeModelPlot, setActiveModelPlot] = useState<'pinn' | 'gnn' | 'rl' | 'v2g'>('pinn')
+  const rlMeanPeakReduction = Math.round((rlSummaryData.heldout_mean_peak_kw_unmanaged - rlSummaryData.heldout_mean_peak_kw_rl) * 10) / 10
 
   const scrollTo = (id: string) => {
     const el = document.getElementById(id)
@@ -103,7 +73,7 @@ export default function AIModelsHub() {
               AI Models &amp; <span className="text-emerald-600">Research Engineering</span>
             </h1>
             <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-              Complete, end-to-end technical documentation detailing dataset synthesis pipelines, clean mathematical formulations, loss functions, empirical benchmark plots, and production convergence results for all 5 core AI/ML algorithms powering ChargeSense AI.
+              Technical documentation for the three imported core models, with their training data, formulations, exported predictions, and evaluation results.
             </p>
           </div>
 
@@ -111,19 +81,19 @@ export default function AIModelsHub() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-6 border-t border-slate-100 mt-6 relative z-10">
             <div className="p-3 rounded-2xl bg-emerald-50/60 border border-emerald-100">
               <div className="text-[10px] uppercase font-bold text-emerald-700">Algorithms Deployed</div>
-              <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono">5 Core Models</div>
+              <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono">3 Core Models</div>
             </div>
             <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
               <div className="text-[10px] uppercase font-bold text-slate-500">Calibrated Telemetry</div>
               <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono">8,760 Hours</div>
             </div>
             <div className="p-3 rounded-2xl bg-emerald-50/60 border border-emerald-100">
-              <div className="text-[10px] uppercase font-bold text-emerald-700">Heatwave MAE Reduction</div>
-              <div className="text-xl sm:text-2xl font-black text-emerald-800 font-mono">-38.4% Error</div>
+              <div className="text-[10px] uppercase font-bold text-emerald-700">PI-LSTM Held-Out MAE</div>
+              <div className="text-xl sm:text-2xl font-black text-emerald-800 font-mono">18.12 kW</div>
             </div>
             <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-              <div className="text-[10px] uppercase font-bold text-slate-500">Grid Headroom Safety</div>
-              <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono">94.2 / 100</div>
+              <div className="text-[10px] uppercase font-bold text-slate-500">DQN Held-Out Overload Hours</div>
+              <div className="text-xl sm:text-2xl font-black text-slate-900 font-mono">90 → 25</div>
             </div>
           </div>
 
@@ -161,7 +131,7 @@ export default function AIModelsHub() {
                 Empirical Benchmark Plots &amp; Visual Validation
               </h2>
               <p className="text-xs sm:text-sm text-slate-500">
-                Interactive comparison plots showing actual grid behavior, baseline violations, and model predictions.
+                Plots use the imported PI-LSTM forward pass and the GNN and DQN exported evaluation results.
               </p>
             </div>
           </div>
@@ -169,11 +139,10 @@ export default function AIModelsHub() {
           {/* Model Plot Selector */}
           <div className="flex flex-wrap items-center gap-2">
             {[
-              { id: 'pinn', label: '1. PINN Feeder Demand (Extreme Weather)' },
+              { id: 'pinn', label: '1. PI-LSTM Feeder Demand (Extreme Weather)' },
               { id: 'gnn', label: '2. GNN Substation Hub Placement' },
               { id: 'rl', label: '3. RL Dynamic Tariff & Peak Shaving' },
               { id: 'v2g', label: '4. V2G 10-Year Lifecycle & Arbitrage' },
-              { id: 'solar', label: '5. Solar Synergy Index (SSI)' },
             ].map((m) => (
               <button
                 key={m.id}
@@ -196,14 +165,14 @@ export default function AIModelsHub() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h3 className="text-lg font-bold text-slate-900 font-space">
-                      PINN vs Standard DNN Demand Forecast (44°C Heatwave Anomaly)
+                      Imported PI-LSTM Forecast (44°C Heatwave Scenario)
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Physics loss penalty (λ = 0.65) strictly keeps predicted load under the 950 kW transformer thermal trip threshold.
+                      Runs the imported 24-hour PI-LSTM weights and applies the trained 902.5 kW thermal ceiling.
                     </p>
                   </div>
                   <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 self-start">
-                    38.4% MAE Error Reduction
+                    18.12 kW held-out test MAE
                   </span>
                 </div>
 
@@ -212,13 +181,12 @@ export default function AIModelsHub() {
                     <LineChart data={PINN_PLOT_DATA} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                       <XAxis dataKey="hour" stroke="#64748b" fontSize={12} />
-                      <YAxis stroke="#64748b" fontSize={12} unit=" kW" domain={[200, 1300]} />
+                      <YAxis stroke="#64748b" fontSize={12} unit=" kW" domain={[200, 1000]} />
                       <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '12px', color: '#0f172a', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
                       <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
                       <ReferenceLine y={902.5} stroke="#ef4444" strokeDasharray="4 4" label={{ value: '95% Thermal Capacity Limit (902.5 kW)', fill: '#ef4444', fontSize: 11 }} />
-                      <Line type="monotone" dataKey="actual" name="Ground Truth Demand (kW)" stroke="#334155" strokeWidth={2.5} dot={{ r: 3 }} />
-                      <Line type="monotone" dataKey="standardDNN" name="Standard DNN (Violates Physics)" stroke="#f43f5e" strokeWidth={2} strokeDasharray="4 4" dot={{ r: 3 }} />
-                      <Line type="monotone" dataKey="pinn" name="ChargeSense PINN (Physically Regularized)" stroke="#10b981" strokeWidth={2.5} dot={{ r: 4 }} />
+                      <Line type="monotone" dataKey="rawForecast" name="PI-LSTM Before Thermal Clamp" stroke="#f43f5e" strokeWidth={2} strokeDasharray="4 4" dot={false} />
+                      <Line type="monotone" dataKey="forecast" name="PI-LSTM Thermal-Limited Forecast" stroke="#10b981" strokeWidth={2.5} dot={{ r: 3 }} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -233,11 +201,11 @@ export default function AIModelsHub() {
                       Spatial GNN Hub Placement Ranking vs Unconstrained Greedy Siting
                     </h3>
                     <p className="text-xs text-slate-500">
-                      GNN considers 3-hop feeder topology to prevent cluster overloads while maximizing commuter EV demand capture.
+                      Imported ranking from the trained Indore GNN model's exported result file.
                     </p>
                   </div>
                   <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 self-start">
-                    94.2/100 Grid Headroom Safety
+                    {gnnSitingData.length} ranked sites · top score {gnnSitingData[0]?.gnn_siting_score}
                   </span>
                 </div>
 
@@ -265,11 +233,11 @@ export default function AIModelsHub() {
                       24-Hour RL Dynamic Tariff Schedule &amp; Feeder Load Shifting
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Agent rewards off-peak &amp; solar absorption (₹5.80/kWh) and deploys congestion surge (₹17.80/kWh) during peak hours.
+                      Schedule exported from the imported Double DQN model; metrics below use its 55-day held-out evaluation.
                     </p>
                   </div>
                   <span className="text-xs font-bold px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 self-start">
-                    820 kW Evening Peak Shaved
+                    {rlMeanPeakReduction} kW lower mean peak load
                   </span>
                 </div>
 
@@ -324,36 +292,6 @@ export default function AIModelsHub() {
               </div>
             )}
 
-            {activeModelPlot === 'solar' && (
-              <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-900 font-space">
-                      Solar Synergy Index (SSI) Priority Rankings across Indore Hubs
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Ranks municipal feeder zones combining daily GHI irradiance, rooftop surface potential, and EV residency overlap.
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 self-start">
-                    6 Solar-First Sites Ranked
-                  </span>
-                </div>
-
-                <div className="h-80 w-full pt-4">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={SOLAR_PLOT_DATA} layout="vertical" margin={{ top: 10, right: 30, left: 40, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                      <XAxis type="number" domain={[0, 100]} stroke="#64748b" fontSize={12} unit=" pts" />
-                      <YAxis dataKey="area" type="category" stroke="#64748b" fontSize={11} width={130} />
-                      <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '12px', color: '#0f172a', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                      <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                      <Bar dataKey="ssi" name="Solar Synergy Index (SSI Score / 100)" fill="#f59e0b" radius={[0, 6, 6, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            )}
           </div>
         </section>
 
@@ -388,14 +326,7 @@ export default function AIModelsHub() {
                 target: 'GNN Node Embedding & Placement Priority Score'
               },
               {
-                title: '3. Malwa Plateau Solar Irradiance Telemetry',
-                file: 'models/dataset/malwa_solar_irradiance_hourly.csv',
-                desc: '8,064 hourly readings of Global Horizontal Irradiance (GHI W/m²) and rooftop photovoltaic array power outputs calibrated for the Malwa geographic basin.',
-                features: ['month', 'day', 'hour', 'ghi_w_per_m2', 'pv_output_kw'],
-                target: 'Solar Absorption Headroom & Curtailment Mitigation'
-              },
-              {
-                title: '4. V2G LFP Battery Degradation Cycling Log',
+                title: '3. V2G LFP Battery Degradation Cycling Log',
                 file: 'models/dataset/v2g_lfp_battery_cycling.csv',
                 desc: '3,000 cycle lab test dataset measuring State of Health (SOH) degradation and internal cell resistance under varying Depth of Discharge (DoD 50-80%) and C-rates (0.5C - 1.0C).',
                 features: ['cycle_number', 'dod', 'c_rate', 'cell_temp_c', 'internal_resistance_milli_ohm'],
@@ -444,23 +375,23 @@ export default function AIModelsHub() {
             {[
               {
                 id: 'pinn',
-                name: '1. Physics-Informed Neural Network (PINN-Demand-v2)',
-                badge: 'Kirchhoff & Thermal Regularized MLP',
-                formula: 'L_total = L_MSE + λ_phys · ( L_Ohm + L_Headroom )',
-                expandedFormula: 'L_total = (1/N) ∑ (ŷ_i - y_i)² + 0.65 · [ || V - I · R_feeder ||² + (1/N) ∑ max(0, ŷ_i - P_max)² ]',
+                name: '1. Physics-Informed LSTM (PI-LSTM-v2)',
+                badge: '24-Hour Sequence + Thermal Ceiling',
+                formula: 'L_total = L_MSE + λ_phys · L_thermal',
+                expandedFormula: 'L_total = (1/N) ∑ (ŷ_i - y_i)² + 0.65 · (1/N) ∑ max(0, ŷ_i - 902.5 kW)²',
                 terms: [
                   { symbol: 'L_MSE', name: 'Mean Squared Error', desc: 'Measures standard empirical prediction error against historical MPPKVVCL feeder logs.' },
                   { symbol: 'λ_phys (0.65)', name: 'Physics Regularization Weight', desc: 'Scales physical constraint enforcement during backpropagation gradients.' },
-                  { symbol: '||V - I·R||²', name: "Ohm's Voltage Drop Law", desc: 'Ensures predicted load power current does not cause illegal feeder voltage drops.' },
-                  { symbol: 'max(0, ŷ_i - P_max)²', name: 'Thermal Headroom Penalty', desc: 'Strictly penalizes load predictions exceeding the 950 kW transformer physical safety limit.' }
+                  { symbol: '24 × 7 inputs', name: 'Hourly Lookback Window', desc: 'Uses cyclical hour, day of week, temperature, humidity, daylight index, and active EV fleet features.' },
+                  { symbol: 'max(0, ŷ_i - 902.5)²', name: 'Thermal Headroom Penalty', desc: 'Penalizes predictions above the trained 902.5 kW safety ceiling.' }
                 ],
-                desc: 'Standard deep learning models hallucinate unrealistic power spikes during 44°C heatwaves or monsoon cloudbursts. PINN embeds physical electrical laws directly into loss backpropagation, preventing distribution transformer trips.',
-                arch: '3-Layer MLP (Input: 6 features → Hidden 1: 32 → Hidden 2: 16 → Output: 1) with Adam optimizer and custom analytical gradients.'
+                desc: 'The imported PI-LSTM forecasts feeder demand from a 24-hour sequence and applies a hard thermal ceiling at inference.',
+                arch: 'Two-layer LSTM (7 inputs, 64 hidden units) followed by Dense(32, tanh) and Dense(1); exported weights run directly in the browser.'
               },
               {
                 id: 'gnn',
                 name: '2. Spatial Graph Convolutional Network (GNN-Place-v3)',
-                badge: 'Normalized Laplacian GCN',
+                badge: 'Residual Graph Convolution',
                 formula: 'H^(l+1) = σ ( D̃^(-1/2) · Ã · D̃^(-1/2) · H^(l) · W^(l) )',
                 expandedFormula: 'Z_i = (1 / √d_i) · ∑_{j ∈ N(i)} (1 / √d_j) · (1 / dist_ij) · H_j · W + b',
                 terms: [
@@ -470,22 +401,22 @@ export default function AIModelsHub() {
                   { symbol: 'σ (ReLU)', name: 'Non-Linear Activation', desc: 'Filters multi-hop neighborhood signals across 3 graph convolutional layers.' }
                 ],
                 desc: 'Greedy station placement clusters fast chargers in commercial city centers, causing single-point transformer overload. GNN propagates demand and capacity across a 3-hop urban distribution graph to locate high-headroom, high-traffic transit nodes.',
-                arch: '3-Layer Graph Convolutional Network (GCN) evaluated over 8 Indore substation centroids and 34 feeder edges.'
+                arch: 'Three graph convolution layers with separate neighbor and self connections, trained for 420 epochs on the imported Indore graph.'
               },
               {
                 id: 'rl',
-                name: '3. Adaptive Dynamic Tariff Reinforcement Learning Agent (RL-Tariff-v4)',
-                badge: 'Multi-Objective Q-Learning Bellman Policy',
+                name: '3. Adaptive Dynamic Tariff Reinforcement Learning Agent (DQN-Tariff-v3)',
+                badge: 'Double Deep Q-Network',
                 formula: 'R(s, a) = -α · GridStress(s, a) + β · DriverAffordability(s, a) + γ · DiscomMargin(s, a)',
                 expandedFormula: 'Q(s, a) ← Q(s, a) + η · [ R(s, a) + γ · max_{a\'} Q(s\', a\') - Q(s, a) ]',
                 terms: [
                   { symbol: 'α = 0.45', name: 'Grid Stability Weight', desc: 'Penalizes transformer overload during evening peak hours (18:00 - 22:00).' },
-                  { symbol: 'β = 0.35', name: 'Driver Affordability Weight', desc: 'Rewards charging discounts during high solar availability windows (11:00 - 15:00).' },
+                  { symbol: 'β = 0.35', name: 'Driver Affordability Weight', desc: 'Rewards charging discounts during high off-peak headroom windows (11:00 - 15:00).' },
                   { symbol: 'γ = 0.20', name: 'Discom & Operator Margin', desc: 'Guarantees commercial profitability and demand-response incentive recovery.' },
                   { symbol: 'η = 0.12, γ = 0.94', name: 'Learning Rate & Discount Factor', desc: 'Controls Bellman equation convergence across 24 discrete daily hours.' }
                 ],
                 desc: 'Solves the 24-hour Time-of-Day dynamic tariff schedule by balancing grid transformer safety against EV driver cost savings (34.2% cheaper) and Discom utility margins.',
-                arch: 'Vectorized Q-Table (24 states × 3 pricing actions) with ε-greedy exploration decay over 500 episodes.'
+                arch: 'Double DQN with a 7-value state, 3 pricing actions, and replay buffer, trained for 1,200 episodes.'
               },
               {
                 id: 'v2g',
@@ -501,21 +432,6 @@ export default function AIModelsHub() {
                 ],
                 desc: 'Models longitudinal electrochemical battery wear to compute the exact break-even year (Year 1.5) and prove a net ₹13.89 Lakhs surplus per fleet vehicle after cell replacement CapEx.',
                 arch: 'Calibrated for Lithium Iron Phosphate (LFP) and NMC-811 chemistries over 3,000 lab cycle test logs.'
-              },
-              {
-                id: 'solar',
-                name: '5. Solar Synergy Index Spatial Co-Optimizer (Solar-Synergy-v2)',
-                badge: 'Analytical Hierarchy Process (AHP)',
-                formula: 'SSI = 0.35 · I_solar + 0.25 · P_rooftop + 0.25 · D_EV + 0.15 · ΔG_dependency',
-                expandedFormula: 'SSI = 0.35 · (GHI / 6.0 · 100) + 0.25 · Roof_Score + 0.25 · EV_Score + 0.15 · Grid_Reduction_Score',
-                terms: [
-                  { symbol: 'I_solar (0.35)', name: 'Global Horizontal Irradiance (GHI)', desc: 'Daily solar irradiance (kWh/m²/day) across Indore and Malwa region.' },
-                  { symbol: 'P_rooftop (0.25)', name: 'Rooftop Structural Potential', desc: 'Available structural surface area suitable for solar PV array installations.' },
-                  { symbol: 'D_EV (0.25)', name: 'EV Fleet Demand Overlap', desc: 'Correlation between daytime parked fleet residency and peak solar production.' },
-                  { symbol: 'ΔG_dependency (0.15)', name: 'Grid Import Curtailment', desc: 'Reduction in daytime high-voltage grid power import from MPPKVVCL.' }
-                ],
-                desc: 'Multi-criteria spatial co-optimizer ranking municipal feeder zones to identify Solar-First EV Fast Charging Plazas capable of abating 1,280 metric tons of carbon annually.',
-                arch: 'Multi-Objective Spatial Weighted Aggregation Index across 8 Indore municipal zones.'
               }
             ].map((m) => (
               <div key={m.name} className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-5">
@@ -608,28 +524,28 @@ export default function AIModelsHub() {
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-600">
                   <tr className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-slate-900">PINN-Demand-v2</td>
-                    <td className="py-3.5 px-4">Adam (Custom Analytical Grads)</td>
-                    <td className="py-3.5 px-4">120 Epochs</td>
-                    <td className="py-3.5 px-4">0.003</td>
-                    <td className="py-3.5 px-4">λ_phys = 0.65</td>
-                    <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold">pinn_demand_model_weights.pth</td>
+                    <td className="py-3.5 px-4 font-bold text-slate-900">PI-LSTM-v2</td>
+                    <td className="py-3.5 px-4">AdamW with early stopping</td>
+                    <td className="py-3.5 px-4">80 Epochs</td>
+                    <td className="py-3.5 px-4">0.001</td>
+                    <td className="py-3.5 px-4">Thermal penalty + 902.5 kW inference ceiling</td>
+                    <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold">pinn_lstm_model_weights.pth</td>
                   </tr>
                   <tr className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900">GNN-Place-v3</td>
-                    <td className="py-3.5 px-4">Graph Convolution Message Passing</td>
-                    <td className="py-3.5 px-4">200 Epochs</td>
-                    <td className="py-3.5 px-4">0.005</td>
-                    <td className="py-3.5 px-4">Laplacian Norm (D^-1/2 A D^-1/2)</td>
+                    <td className="py-3.5 px-4">AdamW, MSE + overload penalty</td>
+                    <td className="py-3.5 px-4">420 Epochs</td>
+                    <td className="py-3.5 px-4">0.012</td>
+                    <td className="py-3.5 px-4">Self connection + low-headroom penalty</td>
                     <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold">gnn_placement_weights.npz</td>
                   </tr>
                   <tr className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-slate-900">RL-Tariff-v4</td>
-                    <td className="py-3.5 px-4">Q-Learning with Bellman Update</td>
-                    <td className="py-3.5 px-4">500 Episodes</td>
-                    <td className="py-3.5 px-4">0.12 (Gamma 0.94)</td>
-                    <td className="py-3.5 px-4">α:0.45, β:0.35, γ:0.20</td>
-                    <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold">rl_tariff_qtable_weights.npz</td>
+                    <td className="py-3.5 px-4 font-bold text-slate-900">DQN-Tariff-v3</td>
+                    <td className="py-3.5 px-4">Double DQN, replay buffer</td>
+                    <td className="py-3.5 px-4">1,200 Episodes</td>
+                    <td className="py-3.5 px-4">0.001 (γ = 0.99)</td>
+                    <td className="py-3.5 px-4">7-state policy, 3 tariff actions</td>
+                    <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold">rl_tariff_dqn_weights.pth</td>
                   </tr>
                   <tr className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-slate-900">V2G-Degrade-v1</td>
@@ -638,14 +554,6 @@ export default function AIModelsHub() {
                     <td className="py-3.5 px-4">Deterministic</td>
                     <td className="py-3.5 px-4">DoD^1.6, C_rate^0.4</td>
                     <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold">v2g_degradation_params.json</td>
-                  </tr>
-                  <tr className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-slate-900">Solar-Synergy-v2</td>
-                    <td className="py-3.5 px-4">AHP Multi-Criteria Spatial Engine</td>
-                    <td className="py-3.5 px-4">8 Feeder Zones</td>
-                    <td className="py-3.5 px-4">N/A</td>
-                    <td className="py-3.5 px-4">GHI:0.35, Roof:0.25, EV:0.25</td>
-                    <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold">solar_synergy_weights.json</td>
                   </tr>
                 </tbody>
               </table>
@@ -663,27 +571,27 @@ export default function AIModelsHub() {
               Empirical Benchmarks &amp; Grid Impact Metrics
             </h2>
             <p className="text-xs sm:text-sm text-slate-500">
-              Numerical performance comparison against unconstrained heuristics and naive baseline scheduling.
+              Results reported from the imported PI-LSTM test window, GNN site ranking, and DQN held-out evaluation.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200">
-              <div className="text-xs text-emerald-800 font-bold uppercase">PINN Forecasting MAE</div>
-              <div className="text-2xl sm:text-3xl font-black text-emerald-950 mt-1 font-mono">29.93 kW</div>
-              <p className="text-[11px] text-emerald-700 mt-1.5 font-medium">38.4% error reduction vs 84.6 kW standard DNN</p>
+              <div className="text-xs text-emerald-800 font-bold uppercase">PI-LSTM Held-Out MAE</div>
+              <div className="text-2xl sm:text-3xl font-black text-emerald-950 mt-1 font-mono">18.12 kW</div>
+              <p className="text-[11px] text-emerald-700 mt-1.5 font-medium">0 clamped overloads in the imported test evaluation</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-indigo-50 border border-indigo-200">
-              <div className="text-xs text-indigo-800 font-bold uppercase">GNN Headroom Safety</div>
-              <div className="text-2xl sm:text-3xl font-black text-indigo-950 mt-1 font-mono">94.2 / 100</div>
-              <p className="text-[11px] text-indigo-700 mt-1.5 font-medium">Overload risk reduced from 34% down to 4.2%</p>
+              <div className="text-xs text-indigo-800 font-bold uppercase">Top GNN Siting Score</div>
+              <div className="text-2xl sm:text-3xl font-black text-indigo-950 mt-1 font-mono">{gnnSitingData[0]?.gnn_siting_score} / 100</div>
+              <p className="text-[11px] text-indigo-700 mt-1.5 font-medium">{gnnSitingData[0]?.ward_name} ranks first in the imported results</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200">
-              <div className="text-xs text-amber-800 font-bold uppercase">RL Peak Shaved</div>
-              <div className="text-2xl sm:text-3xl font-black text-amber-950 mt-1 font-mono">820 kW</div>
-              <p className="text-[11px] text-amber-700 mt-1.5 font-medium">34.2% average user charging cost reduction</p>
+              <div className="text-xs text-amber-800 font-bold uppercase">DQN Mean Peak Reduction</div>
+              <div className="text-2xl sm:text-3xl font-black text-amber-950 mt-1 font-mono">{rlMeanPeakReduction} kW</div>
+              <p className="text-[11px] text-amber-700 mt-1.5 font-medium">Across {rlSummaryData.heldout_days} held-out days; {rlSummaryData.avg_driver_savings_pct_discounted_hours}% savings in discounted hours</p>
             </div>
 
             <div className="p-5 rounded-2xl bg-blue-50 border border-blue-200">

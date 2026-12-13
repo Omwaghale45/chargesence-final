@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { useAuth } from '../context/AuthContext'
 import { downloadBookingReceiptPdf, ReceiptData } from '../lib/pdf-receipt'
+import { getInvoicesFromDb } from '../services/apiService'
 
 interface BookingPass {
   id: string
@@ -36,6 +37,13 @@ export default function UserBookings() {
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null)
   const [copiedOtp, setCopiedOtp] = useState(false)
   const [isLoadingBookings, setIsLoadingBookings] = useState(true)
+  const [dbInvoices, setDbInvoices] = useState<any[]>([])
+
+  useEffect(() => {
+    getInvoicesFromDb()
+      .then((rows) => setDbInvoices(rows))
+      .catch(() => setDbInvoices([]))
+  }, [])
 
   const SEED_BOOKINGS: BookingPass[] = [
     {
@@ -260,9 +268,9 @@ export default function UserBookings() {
       const grandTotalInr = netEnergyCost + gstInr
 
       const receipt: ReceiptData = {
-        invoiceType: 'PASS_RESERVATION',
+        invoiceType: 'SLOT_BOOKING',
         bookingId: b.id,
-        invoiceNo: `MPPKVVCL/PASS/2026/${b.id}`,
+        invoiceNo: `MPPKVVCL/SLOT/2026/${b.id}`,
         userName: user?.name || 'Palash Sharma',
         userEmail: user?.email || 'palash.sharma@example.com',
         userId: user?.id || 'USR-MP09-8821',
@@ -544,6 +552,47 @@ export default function UserBookings() {
           </div>
         </div>
 
+      </div>
+
+      {/* Database Tax Invoices (from completed charging sessions) */}
+      <div className="rounded-3xl bg-white border border-slate-200 p-6 shadow-sm space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <FileText className="w-4 h-4 text-emerald-600" />
+              Issued Tax Invoices (MongoDB `invoices`)
+            </h2>
+            <p className="text-xs text-slate-500">Generated automatically from completed charging bookings using locked booking tariffs</p>
+          </div>
+          <span className="text-xs font-bold text-slate-500">{dbInvoices.length} invoices</span>
+        </div>
+
+        {dbInvoices.length === 0 ? (
+          <div className="text-xs text-slate-500 p-4 rounded-xl bg-slate-50 border border-slate-200">
+            No completed-session tax invoices issued yet. Once a booking is marked COMPLETED, its GST tax invoice appears here.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {dbInvoices.map((inv) => (
+              <div key={inv.invoiceNumber} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                <div className="flex items-center justify-between font-bold text-slate-900">
+                  <span>{inv.invoiceNumber}</span>
+                  <span className="text-emerald-700">₹{inv.totalInr}</span>
+                </div>
+                <div className="text-slate-600 font-semibold">{inv.stationName}</div>
+                <div className="text-[11px] text-slate-500">
+                  {inv.energyKwh} kWh @ ₹{inv.unitPriceInr}/kWh (Subtotal ₹{inv.subtotalInr}) + {inv.taxRatePct}% GST (₹{inv.taxInr})
+                </div>
+                <div className="text-[11px] text-emerald-700 font-semibold">
+                  Demo Booking Credit Applied: −₹{inv.demoBookingCreditInr ?? 50}
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  Issued: {new Date(inv.issuedAt).toLocaleString()} · {inv.status}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
     </div>

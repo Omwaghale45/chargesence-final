@@ -1,10 +1,8 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { MOCK_DB } from '../data/mock-db'
 import { 
   MapPin, Plug, Zap, TrendingUp, Building2, BatteryCharging, 
-  Activity, Shield, CheckCircle2, ArrowRight, ToggleLeft, ToggleRight,
-  Sliders, Calendar, Sparkles
+  Activity
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { formatInr } from '../lib/utils'
@@ -48,7 +46,6 @@ export default function Dashboard() {
   const toggleStation = (id: string) => {
     setStationOnlineStatus(prev => ({ ...prev, [id]: !prev[id] }))
   }
-
   const metrics = isManager ? [
     { label: 'My Managed Stations', value: activeStations.length, icon: Building2, color: 'text-purple-600', bg: 'bg-purple-50 border-purple-200' },
     { label: 'Active Charge Ports', value: `${totalPorts} Ports`, icon: Plug, color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-200' },
@@ -95,24 +92,6 @@ export default function Dashboard() {
               ? `Real-time telemetry, hardware connectivity, and feeder load status for your ${activeStations.length} owned Indore charging hub(s).`
               : 'MPPKVVCL EV charging infrastructure planning and substation health (Indore)'}
           </p>
-        </motion.div>
-
-        <motion.div variants={item} className="flex items-center gap-2">
-          {isManager ? (
-            <Link
-              to="/proposals"
-              className="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-sm"
-            >
-              <Zap size={15} /> Submit Station Proposal
-            </Link>
-          ) : (
-            <Link
-              to="/plan"
-              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 shadow-sm"
-            >
-              <Zap size={15} /> Generate Plan
-            </Link>
-          )}
         </motion.div>
       </div>
 
@@ -203,24 +182,20 @@ export default function Dashboard() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-bold text-slate-900 text-base">
-                {isManager ? 'Proposals for Your Feeder Zones' : 'Top Indore Proposals by Site Score'}
+                {isManager ? 'Feeder Zone Coverage & Economics' : 'Top Indore Zones by Site Score'}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">Evaluated by multi-objective grid optimizer</p>
             </div>
-            <Link to="/proposals" className="text-xs font-bold text-emerald-700 hover:text-emerald-800 transition-colors">
-              View all ({activeProposals.length}) →
-            </Link>
           </div>
 
           <div className="space-y-2.5">
             {topProposals.map(p => (
-              <Link
+              <div
                 key={p.id}
-                to="/proposals"
-                className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-emerald-300 transition-all group"
+                className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200 transition-all group"
               >
                 <div className="flex-1 min-w-0">
-                  <div className="font-bold text-sm text-slate-900 truncate group-hover:text-emerald-700 transition-colors">
+                  <div className="font-bold text-sm text-slate-900 truncate">
                     {p.pincode.area} ({p.pincode.pincode})
                   </div>
                   <div className="text-xs text-slate-500 mt-0.5">
@@ -237,7 +212,7 @@ export default function Dashboard() {
                     <div className="font-bold text-xs text-slate-700">{p.paybackMonths}mo</div>
                   </div>
                 </div>
-              </Link>
+              </div>
             ))}
           </div>
         </motion.div>
@@ -245,8 +220,8 @@ export default function Dashboard() {
         {/* Status Distribution */}
         <motion.div variants={item} className="rounded-3xl p-6 sm:p-8 bg-white border border-slate-200 shadow-sm space-y-5">
           <div>
-            <h2 className="font-bold text-slate-900 text-base">Pipeline Status</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Proposal progression distribution across Indore</p>
+            <h2 className="font-bold text-slate-900 text-base">Deployment Status</h2>
+            <p className="text-xs text-slate-500 mt-0.5">Infrastructure progression distribution across Indore</p>
           </div>
 
           <div className="space-y-4">
@@ -270,17 +245,6 @@ export default function Dashboard() {
                 </div>
               )
             })}
-          </div>
-
-          {/* Quick link to other tools */}
-          <div className="pt-3 border-t border-slate-200">
-            <Link
-              to="/forecast"
-              className="w-full py-2.5 px-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 hover:text-emerald-700 rounded-xl text-xs font-bold flex items-center justify-between transition-all"
-            >
-              <span>View 24h Feeder Forecast</span>
-              <ArrowRight size={13} className="text-emerald-600" />
-            </Link>
           </div>
         </motion.div>
 

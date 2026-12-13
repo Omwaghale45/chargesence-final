@@ -59,10 +59,9 @@ const HOURLY_PATTERN = [
 
 // Revenue split pie
 const REVENUE_MIX = [
-  { name: 'Charging Tariff', value: 68, color: '#059669' },
-  { name: 'V2G Feed-in Credits', value: 14, color: '#8b5cf6' },
-  { name: 'Solar Offset Savings', value: 11, color: '#f59e0b' },
-  { name: 'Amenity & Parking Fees', value: 7, color: '#3b82f6' },
+  { name: 'Charging Tariff', value: 75, color: '#059669' },
+  { name: 'V2G Feed-in Credits', value: 15, color: '#8b5cf6' },
+  { name: 'Amenity & Parking Fees', value: 10, color: '#3b82f6' },
 ]
 
 export default function ManagerEcochargerROI() {
@@ -73,7 +72,6 @@ export default function ManagerEcochargerROI() {
   const [chargerType, setChargerType] = useState<ChargerKey>('dc_60kw')
   const [sessionsPerDay, setSessionsPerDay] = useState(14)
   const [marginPerKwh, setMarginPerKwh] = useState(5.5)
-  const [hasSolar, setHasSolar] = useState(true)
   const [hasV2G, setHasV2G] = useState(true)
   const [applySubsidy, setApplySubsidy] = useState(true)
   const [openStation, setOpenStation] = useState<number | null>(null)
@@ -87,7 +85,6 @@ export default function ManagerEcochargerROI() {
     const dailyKwh = sessionsPerDay * config.avgKwh * m
     const monthlyKwh = dailyKwh * 30
     let monthlyProfit = monthlyKwh * marginPerKwh
-    if (hasSolar) monthlyProfit *= 1.13
     if (hasV2G) monthlyProfit += sessionsPerDay * 30 * 8 * m
     const amenityBonus = sessionsPerDay * 30 * 15 * m
     const netMonthlyProfit = Math.round(monthlyProfit + amenityBonus)
@@ -122,7 +119,7 @@ export default function ManagerEcochargerROI() {
       netCapex,
       grossCapex: config.capex
     }
-  }, [chargerType, sessionsPerDay, marginPerKwh, hasSolar, hasV2G, applySubsidy, activeScenario, config])
+  }, [chargerType, sessionsPerDay, marginPerKwh, hasV2G, applySubsidy, activeScenario, config])
 
   const totalMonthlyRevenue = STATION_LIVE.reduce((s, st) => s + st.revenue, 0)
   const totalSessions = STATION_LIVE.reduce((s, st) => s + st.sessions, 0)
@@ -458,7 +455,6 @@ export default function ManagerEcochargerROI() {
             <div className="space-y-2">
               <div className="flex gap-2">
                 {[
-                  { label: 'Rooftop Solar (+13%)', val: hasSolar, set: setHasSolar },
                   { label: 'BESS Battery Buffer (+10%)', val: hasV2G, set: setHasV2G },
                 ].map(t => (
                   <button

@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf'
 import QRCode from 'qrcode'
 
-export type InvoiceType = 'SLOT_BOOKING' | 'ECOPASS_TAP' | 'PASS_RESERVATION'
+export type InvoiceType = 'SLOT_BOOKING'
 
 export interface ReceiptData {
   invoiceType?: InvoiceType
@@ -34,9 +34,6 @@ export interface ReceiptData {
   otp?: string
   paymentMode?: string
   transactionRef?: string
-  ecopassCardNumber?: string
-  ecopassChipUid?: string
-  ecopassBalanceRemaining?: number
   carbonSavedKg?: number
   gridPeakReliefKw?: number
   vercelUrl?: string
@@ -153,15 +150,13 @@ function labelValue(
 export async function generateBookingReceiptPdf(data: ReceiptData): Promise<jsPDF> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
 
-  const invType: InvoiceType = data.invoiceType ||
-    (data.bookingId.startsWith('TXN') ? 'ECOPASS_TAP' :
-      data.bookingId.startsWith('BK') ? 'PASS_RESERVATION' : 'SLOT_BOOKING')
+  const invType: InvoiceType = data.invoiceType || 'SLOT_BOOKING'
 
   const invoiceNo   = data.invoiceNo  || `MPPKVVCL/EV/${new Date().getFullYear()}/${data.bookingId}`
   const userPhone   = data.userPhone  || '+91 98260 41189'
   const vehicleReg  = data.vehicleRegNo || 'MP 09 CZ 4482'
-  const bayNo       = data.bayNumber  || (invType === 'ECOPASS_TAP' ? 'Stall #02 (RFID Contactless)' : 'Bay #03 (150 kW Ultra-Fast)')
-  const payMode     = data.paymentMode || (invType === 'ECOPASS_TAP' ? 'EcoPass RFID Contactless Tap' : 'UPI / NetBanking Escrow')
+  const bayNo       = data.bayNumber  || 'Bay #03 (150 kW Ultra-Fast)'
+  const payMode     = data.paymentMode || 'UPI / NetBanking Escrow'
   const txnRef      = data.transactionRef || `UTR-${data.bookingId}-MPPKVVCL`
   const carbonKg    = data.carbonSavedKg  ?? Math.round(data.energyKwh * 0.82 * 10) / 10
   const peakKw      = data.gridPeakReliefKw ?? data.chargerSpeedKw
@@ -171,13 +166,9 @@ export async function generateBookingReceiptPdf(data: ReceiptData): Promise<jsPD
   const meterFinal    = meterInitial + data.energyKwh
   const cgst          = data.gstInr / 2
   const sgst          = data.gstInr / 2
-  const todWindow     = data.discountPct > 0 ? `Solar Off-Peak (−${data.discountPct}% Rebate)` : 'Standard Grid Window'
+  const todWindow     = data.discountPct > 0 ? `Off-Peak (−${data.discountPct}% Rebate)` : 'Standard Grid Window'
 
-  const billTitleText = invType === 'ECOPASS_TAP'
-    ? 'ELECTRICITY BILL & GST TAX INVOICE — ECOPASS RFID DIRECT TAP'
-    : invType === 'SLOT_BOOKING'
-      ? 'ELECTRICITY BILL & GST TAX INVOICE — ADVANCE SMART CHARGING SLOT'
-      : 'ELECTRICITY BILL & GST TAX INVOICE — CHARGESENSE PASS RESERVATION'
+  const billTitleText = 'ELECTRICITY BILL & GST TAX INVOICE — SMART CHARGING SLOT'
 
   const vercelHost  = data.vercelUrl || (typeof window !== 'undefined' && window.location.origin ? window.location.origin : 'https://chargesense-ai.vercel.app')
   const clerkAuthId = data.clerkUserId || (data.userId.startsWith('usr_') ? `clerk_${data.userId}` : data.userId)
@@ -282,7 +273,7 @@ export async function generateBookingReceiptPdf(data: ReceiptData): Promise<jsPD
   const metaFields = [
     { label: 'Invoice / Bill No.', val: invoiceNo },
     { label: 'Date of Issue', val: data.date },
-    { label: 'Invoice Type', val: invType === 'ECOPASS_TAP' ? 'EcoPass RFID Tap' : invType === 'SLOT_BOOKING' ? 'Slot Booking' : 'Pass Reservation' },
+    { label: 'Invoice Type', val: invType === 'SLOT_BOOKING' ? 'Slot Booking' : 'Slot Reservation' },
     { label: 'Tariff Category', val: 'LV-5.1 (Public EV Charging)' },
   ]
   metaFields.forEach((f, i) => {
@@ -448,20 +439,18 @@ export async function generateBookingReceiptPdf(data: ReceiptData): Promise<jsPD
   const tableRows = [
     {
       no: '1.',
-      desc: invType === 'ECOPASS_TAP'
-        ? 'Electric Vehicle Energy Consumption — EcoPass RFID Metered Dispenser'
-        : 'Electric Vehicle Energy Quota — Scheduled Smart Charging Session',
+      desc: 'Electric Vehicle Energy Quota — Scheduled Smart Charging Session',
       sac: '998714',
       qty: `${data.energyKwh.toFixed(1)} kWh`,
       rate: `₹${data.baseRatePerKwh.toFixed(2)}`,
-      tod: data.discountPct > 0 ? `−${data.discountPct}% Solar Rebate` : 'Standard',
+      tod: data.discountPct > 0 ? `−${data.discountPct}% Off-Peak Rebate` : 'Standard',
       amt: `₹${data.totalAmountInr.toFixed(2)}`,
       todColor: data.discountPct > 0 ? C_EMERALD_MID : C_SLATE_600,
       highlight: false,
     },
     {
       no: '2.',
-      desc: 'MPPKVVCL Smart Feeder Demand Response & Solar Absorption Incentive (Session)',
+      desc: 'MPPKVVCL Smart Feeder Demand Response & Load Shifting Incentive (Session)',
       sac: '998714',
       qty: '1 Session',
       rate: '₹0.00',
@@ -650,7 +639,7 @@ export async function generateBookingReceiptPdf(data: ReceiptData): Promise<jsPD
     '1. This is a computer-generated GST Tax Invoice under Sec. 31 of CGST Act, 2017. No signature required.',
     '2. Input Tax Credit (ITC) is admissible for commercial fleet operators & business GSTIN holders.',
     '3. Slot Bookings: Connect vehicle within 15 minutes of scheduled window to avoid auto-release of bay.',
-    '4. EcoPass Tap: Metered telemetry is synchronized with MPPKVVCL Smart Grid AMI network in real-time.',
+    '4. AMI Telemetry: Metered telemetry is synchronized with MPPKVVCL Smart Grid AMI network in real-time.',
     '5. Energy charges comply strictly with MPERC Tariff Orders (latest revision) for LV-5.1 category.',
     '6. Grievances & 24×7 Emergency: Dial 1912  |  Email: support@chargesense.mp.gov.in',
     '7. This bill is valid for GST Input Tax Credit claim. GSTIN: 23AAACM1234F1Z5 (State Code: 23 – M.P.)',
@@ -751,6 +740,5 @@ export async function generateBookingReceiptPdf(data: ReceiptData): Promise<jsPD
 
 export async function downloadBookingReceiptPdf(data: ReceiptData) {
   const doc = await generateBookingReceiptPdf(data)
-  const prefix = data.invoiceType === 'ECOPASS_TAP' ? 'MPPKVVCL_EcoPass_Bill' : 'MPPKVVCL_Electricity_Bill'
-  doc.save(`${prefix}_${data.bookingId}.pdf`)
+  doc.save(`MPPKVVCL_Electricity_Bill_${data.bookingId}.pdf`)
 }

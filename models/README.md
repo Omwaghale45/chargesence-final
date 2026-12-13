@@ -8,9 +8,9 @@ This directory contains the production training pipelines, mathematical formulat
 
 | Model Identifier | Architecture / Paradigm | Primary Objective | Key Loss / Reward Formulation | Target Benchmark |
 | :--- | :--- | :--- | :--- | :--- |
-| **`PINN-Demand-v2`** | Physics-Informed Neural Network (PyTorch) | Grid EV load forecasting under extreme climate anomalies (Heatwaves/Monsoon) | $\mathcal{L}_{total} = \mathcal{L}_{MSE} + \lambda_{phys} (\mathcal{L}_{Ohm} + \mathcal{L}_{PowerBalance})$ | **38.4% MAE reduction** vs Standard DNN on MPPKVVCL |
-| **`GNN-Place-v3`** | Spatial Graph Convolutional Network (GCN / PyG) | Optimal EVCS siting across urban transformer topology & feeder sub-stations | Multi-hop neighborhood aggregation with spatial laplacian regularization | **94.2% Grid Headroom Safety**, 88% Demand capture |
-| **`RL-Tariff-v4`** | Deep Q-Network / Q-Learning with Adaptive ToD | 24-hour dynamic tariff optimization for transformer peak shaving & solar absorption | $R(s,a) = -\alpha \cdot \Delta P_{peak} + \beta \cdot \text{DriverUtil} + \gamma \cdot \text{Margin}$ | **28.5% Feeder Peak Shaving**, 34% Driver Savings |
+| **`PI-LSTM-v2`** | Two-layer Physics-Informed LSTM | 24-hour sequence forecast of feeder demand with 902.5 kW thermal cap | MSE + thermal overload penalty; hard cap at inference | **18.12 kW held-out MAE**, zero clamped overloads |
+| **`GNN-Place-v3`** | Three-layer residual graph convolution network | Rank Indore candidate charging sites by demand, headroom, solar and land factors | MSE utility fit + low-headroom overload penalty | **16 ranked sites**; top siting score 85.1/100 |
+| **`DQN-Tariff-v3`** | Double Deep Q-Network with replay buffer | 24-hour tariff policy over real feeder and solar conditions | Multi-objective grid, driver and unserved-energy reward | **55 held-out days**; overload hours reduced from 90 to 25 |
 | **`V2G-Degrade-v1`** | Semi-Empirical Electrochemical Degradation (Schenk Model) | Longitudinal battery State of Health (SOH) wear vs V2G arbitrage NPV | $\Delta \text{SOH} = f(\text{DoD}, C_{rate}, T, \text{Cycles}) \cdot (1 + \kappa \cdot t)$ | Break-even @ Year 4.2, ₹6.4L Net fleet 10yr surplus |
 | **`Solar-Synergy-v2`** | Multi-Objective Spatial Co-Optimization | Feeder rooftop PV solar irradiance & EV fast-charger co-location index | $\text{SSI} = 0.35 I_{solar} + 0.25 P_{roof} + 0.25 D_{EV} + 0.15 \Delta G_{dep}$ | 82.4% Average synergy across Indore Tier-1 Hubs |
 
@@ -46,24 +46,20 @@ models/
 
 ## 🧠 Detailed Model Descriptions
 
-### 1. PINN Grid Demand Forecaster (`PINN-Demand-v2`)
-* **Problem**: Standard LSTM/DNN forecast models fail dramatically when unseasonal extreme weather hits (e.g. 44°C heatwaves or monsoon cloudbursts in MP) because out-of-distribution training data causes unrealistic power spikes that violate physical grid capacity.
-* **Physics Loss Embedding**:
-  $$\mathcal{L}_{physics} = \left\| V - I \cdot R_{feeder} \right\|_2^2 + \left\| \sum P_{gen} - \sum P_{load} - P_{loss} \right\|_2^2$$
-* **Result**: Ensures that predicted charging loads never exceed physical transformer substation thermal dissipation limits.
+### 1. Physics-Informed LSTM Feeder Forecaster (`PI-LSTM-v2`)
+* **Inputs**: 24 hourly rows containing cyclical hour, day of week, temperature, humidity, solar irradiance and active EV fleet count.
+* **Architecture**: Two 64-unit LSTM layers, followed by a 32-unit tanh head and scalar demand output.
+* **Thermal constraint**: Training penalizes demand above 902.5 kW and inference clamps the forecast to that limit. The imported notebook reports 18.12 kW held-out MAE and zero post-clamp overloads.
 
 ### 2. GNN Charging Station Placement (`GNN-Place-v3`)
 * **Problem**: Greedy station placement clusters EV chargers in commercially dense zones, overloading single 11kV/33kV distribution transformers while starving suburban transit corridors.
-* **Architecture**: 3-layer Graph Convolutional Network ($H^{(l+1)} = \sigma(\tilde{D}^{-\frac{1}{2}} \tilde{A} \tilde{D}^{-\frac{1}{2}} H^{(l)} W^{(l)})$).
-* **Graph Features**: Nodes = 16 Indore pincodes + 42 candidate substation feeders. Edges = Distribution grid trunk lines and road traffic transit corridors.
+* **Architecture**: Three graph convolution layers with separate neighbor and self connections.
+* **Graph Features**: Six node features cover EV density, headroom, solar potential, land cost, and related placement factors; exported rankings include 16 candidates.
 
-### 3. Reinforcement Learning Adaptive Scheduler (`RL-Tariff-v4`)
-* **Agent**: Q-learning / Deep Q-Network with $\epsilon$-greedy exploration and Experience Replay.
-* **Action Space**:
-  * Action 0: **Solar Absorption Discount** (₹5.80/kWh, +160 kW incentive during 11:00-15:00)
-  * Action 1: **Standard Baseline** (₹11.00/kWh)
-  * Action 2: **Congestion Peak Surge** (₹17.80/kWh, -185 kW load shedding during 18:00-22:00)
-* **Convergence**: Reaches steady-state equilibrium within 200 episodes, achieving 94% transformer health stability index.
+### 3. Double DQN Adaptive Scheduler (`DQN-Tariff-v3`)
+* **Agent**: Double DQN with a seven-value state, three tariff actions and experience replay.
+* **Training**: 1,200 episodes using real feeder and solar days; evaluation covers 55 held-out days.
+* **Evaluation**: Overload hours fell from 90 to 25, mean daily peak load fell from 974.3 kW to 902.8 kW, and driver savings in discounted hours averaged 33.8%.
 
 ### 4. V2G Battery Degradation Arbitrage (`V2G-Degrade-v1`)
 * **Formulation**: Implements the semi-empirical Schenk degradation equation modeling Solid Electrolyte Interphase (SEI) growth:

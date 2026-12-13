@@ -3,7 +3,7 @@ import {
   BookOpen, Zap, Battery, ShieldCheck, IndianRupee, HelpCircle, 
   ChevronRight, CheckCircle2, Calculator, ArrowRight, Home, 
   LandmarkIcon, Sparkles, TrendingUp, AlertTriangle, FileText, Check, Clock,
-  Menu, X, Search, Newspaper, Car, ArrowLeftRight, Compass
+  Menu, X, Search, Newspaper, Compass
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -114,7 +114,7 @@ const GUIDES: Guide[] = [
       '5-Year Net Savings: Driving 20,000 km/year yields cumulative savings of ₹6.2 Lakhs to ₹7.5 Lakhs over a 5-year ownership tenure, fully recovering any initial EV price premium.'
     ],
     tips: [
-      'Combine home rooftop solar generation with EV charging to achieve genuine ₹0.00/km fuel costs',
+      'Charge during off-peak night or midday windows to cut charging costs significantly',
       'Track your per-session energy consumption and battery health in the ChargeSense portal'
     ]
   }
@@ -283,14 +283,6 @@ export function EVKnowledgeCenter() {
                           <Link to="/news" onClick={() => setIsDropdownOpen(false)}
                             className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 flex items-center gap-1.5 transition-colors">
                             <Newspaper className="w-3.5 h-3.5 text-emerald-600" /> EV News
-                          </Link>
-                          <Link to="/ev-catalog" onClick={() => setIsDropdownOpen(false)}
-                            className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 flex items-center gap-1.5 transition-colors">
-                            <Car className="w-3.5 h-3.5 text-indigo-600" /> EV Catalog
-                          </Link>
-                          <Link to="/ev-compare" onClick={() => setIsDropdownOpen(false)}
-                            className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 flex items-center gap-1.5 transition-colors">
-                            <ArrowLeftRight className="w-3.5 h-3.5 text-amber-600" /> Compare EVs
                           </Link>
                           <Link to="/models" onClick={() => setIsDropdownOpen(false)}
                             className="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 flex items-center gap-1.5 transition-colors">
@@ -469,7 +461,6 @@ export function EVKnowledgeCenter() {
 
               <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
                 <span className="flex items-center gap-1.5"><Check className="w-4 h-4 text-emerald-600" /> CO2 Offset: {(annualKm * 0.12).toFixed(0)} kg/year</span>
-                <Link to="/ev-catalog" className="text-emerald-600 font-bold hover:underline">Browse Electric Cars &gt;</Link>
               </div>
             </div>
 

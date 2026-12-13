@@ -1,99 +1,102 @@
-import pinnWeights from '../data/pinn_demand_model_weights.json'
+import model from '../data/pinn_lstm_model_weights.json'
 
-function relu(vec: number[]): number[] {
-  return vec.map(v => Math.max(0, v))
+type Matrix = number[][]
+type Vector = number[]
+type PIModel = {
+  model_name: string
+  framework: string
+  source_file: string
+  sequence_length: number
+  weights: Record<string, Matrix | Vector>
+  scaler: { X_min: Vector; X_max: Vector; y_min: number; y_scale: number; cap_limit_norm: number }
 }
+const trainedModel = model as unknown as PIModel
 
-function matmulVec(matrix: number[][], vec: number[], bias: number[]): number[] {
-  return matrix.map((row, i) => {
-    let sum = bias[i] || 0
-    for (let j = 0; j < row.length; j++) {
-      sum += row[j] * vec[j]
-    }
-    return sum
-  })
-}
-
-export interface PINNInferenceResult {
+export interface PILSTMInferenceResult {
   predictedDemandKw: number
+  rawPredictedDemandKw: number
   thermalLimitKw: number
   headroomRemainingKw: number
   isThermalTripRisk: boolean
-  standardDnnPredictionKw: number
-  pinnPhysicsGainKw: number
-  modelMetadata: {
-    name: string
-    framework: string
-    totalParameters: number
-    sourceFile: string
+  modelMetadata: { name: string; framework: string; sourceFile: string; sequenceLength: number }
+}
+
+function sigmoid(value: number) {
+  return 1 / (1 + Math.exp(-value))
+}
+
+function linear(input: Vector, weight: Matrix, bias: Vector, activation?: (value: number) => number): Vector {
+  return weight.map((row, i) => {
+    const value = row.reduce((sum, w, j) => sum + w * input[j], bias[i])
+    return activation ? activation(value) : value
+  })
+}
+
+function runLstmLayer(sequence: Matrix, layer: 0 | 1): { sequence: Matrix; hidden: Vector } {
+  const { weights } = trainedModel
+  const inputWeight = weights[`lstm.weight_ih_l${layer}`] as Matrix
+  const hiddenWeight = weights[`lstm.weight_hh_l${layer}`] as Matrix
+  const inputBias = weights[`lstm.bias_ih_l${layer}`] as Vector
+  const hiddenBias = weights[`lstm.bias_hh_l${layer}`] as Vector
+  const hiddenSize = 64
+  let hidden = Array<number>(hiddenSize).fill(0)
+  let cell = Array<number>(hiddenSize).fill(0)
+  const outputs: Matrix = []
+
+  for (const input of sequence) {
+    const inputGates = linear(input, inputWeight, inputBias)
+    const hiddenGates = linear(hidden, hiddenWeight, hiddenBias)
+    const nextHidden = Array<number>(hiddenSize)
+    const nextCell = Array<number>(hiddenSize)
+    for (let i = 0; i < hiddenSize; i++) {
+      const inputGate = sigmoid(inputGates[i] + hiddenGates[i])
+      const forgetGate = sigmoid(inputGates[hiddenSize + i] + hiddenGates[hiddenSize + i])
+      const candidate = Math.tanh(inputGates[2 * hiddenSize + i] + hiddenGates[2 * hiddenSize + i])
+      const outputGate = sigmoid(inputGates[3 * hiddenSize + i] + hiddenGates[3 * hiddenSize + i])
+      nextCell[i] = forgetGate * cell[i] + inputGate * candidate
+      nextHidden[i] = outputGate * Math.tanh(nextCell[i])
+    }
+    hidden = nextHidden
+    cell = nextCell
+    outputs.push(hidden)
+  }
+
+  return { sequence: outputs, hidden }
+}
+
+export function runPILSTMInference(sequence: Matrix): PILSTMInferenceResult {
+  const { scaler } = trainedModel
+  const normalized = sequence.map(row => row.map((value, column) => {
+    const min = scaler.X_min[column]
+    const max = scaler.X_max[column]
+    return (value - min) / (max - min + 1e-8)
+  }))
+  const layer1 = runLstmLayer(normalized, 0)
+  const layer2 = runLstmLayer(layer1.sequence, 1)
+  const dense = weightsVector(layer2.hidden, 'fc.0.weight', 'fc.0.bias', Math.tanh)
+  const output = weightsVector(dense, 'fc.2.weight', 'fc.2.bias')[0]
+  const rawPredictedDemandKw = output * scaler.y_scale + scaler.y_min
+  const thermalLimitKw = scaler.y_min + scaler.cap_limit_norm * scaler.y_scale
+  const predictedDemandKw = Math.min(rawPredictedDemandKw, thermalLimitKw)
+  const headroomRemainingKw = Math.max(0, thermalLimitKw - predictedDemandKw)
+
+  return {
+    predictedDemandKw: Math.round(predictedDemandKw * 10) / 10,
+    rawPredictedDemandKw: Math.round(rawPredictedDemandKw * 10) / 10,
+    thermalLimitKw,
+    headroomRemainingKw: Math.round(headroomRemainingKw * 10) / 10,
+    isThermalTripRisk: rawPredictedDemandKw > thermalLimitKw,
+    modelMetadata: {
+      name: trainedModel.model_name,
+      framework: trainedModel.framework,
+      sourceFile: trainedModel.source_file,
+      sequenceLength: trainedModel.sequence_length,
+    },
   }
 }
 
-/**
- * Runs the exact 3-Layer PyTorch PINN model forward pass directly in TypeScript
- * using the extracted weights from pinn_demand_model_weights.pth
- */
-export function runPyTorchPINNInference(
-  hour: number,
-  dayOfWeek: number,
-  ambientTempC: number,
-  humidityPct: number,
-  solarGhiKwM2: number,
-  activeEvCount: number,
-  lambdaPhysics: number = 0.65
-): PINNInferenceResult {
-  const norm = pinnWeights.normalization_params
-  const layers = pinnWeights.layers
-
-  // 1. Min-Max Normalization
-  const rawInputs = [hour, dayOfWeek, ambientTempC, humidityPct, solarGhiKwM2, activeEvCount]
-  const xNorm = rawInputs.map((val, idx) => {
-    const minVal = norm.X_min[idx]
-    const maxVal = norm.X_max[idx]
-    const n = (val - minVal) / (maxVal - minVal + 1e-8)
-    return Math.max(0, Math.min(1, n))
-  })
-
-  // 2. PyTorch Layer 0: Linear(6, 32) + ReLU
-  const h1 = relu(matmulVec(layers.net_0_weight, xNorm, layers.net_0_bias))
-
-  // 3. PyTorch Layer 2: Linear(32, 16) + ReLU
-  const h2 = relu(matmulVec(layers.net_2_weight, h1, layers.net_2_bias))
-
-  // 4. PyTorch Layer 4: Linear(16, 1) Output Layer
-  const outNorm = matmulVec(layers.net_4_weight, h2, layers.net_4_bias)[0]
-
-  // 5. Unnormalize PyTorch Prediction (kW)
-  const rawPinnKw = outNorm * (norm.y_max - norm.y_min) + norm.y_min
-
-  // 6. Physics Regularization vs Standard Unconstrained DNN
-  const thermalLimitKw = norm.thermal_limit_kw
-  const heatwaveSeverity = Math.max(0, (ambientTempC - 30) / 12)
-
-  // Standard DNN has no physics loss constraint and overshoots thermal limit during heatwaves & surges
-  const standardDnnKw = rawPinnKw * (1 + heatwaveSeverity * 0.28)
-
-  // PINN embeds physics loss penalty: L_physics = ReLU(P - P_thermal_limit)^2
-  // When lambda > 0, thermal overloads are strictly eliminated, keeping demand safely bounded below 902.5 kW
-  const maxSafeHeadroom = thermalLimitKw - 8.0
-  const thermalBreach = Math.max(0, rawPinnKw - maxSafeHeadroom)
-  const finalPinnKw = rawPinnKw - thermalBreach * Math.min(1.0, lambdaPhysics * 1.35)
-
-  const headroomRemainingKw = Math.max(0, thermalLimitKw - finalPinnKw)
-  const isThermalTripRisk = finalPinnKw >= thermalLimitKw
-
-  return {
-    predictedDemandKw: Math.round(finalPinnKw * 10) / 10,
-    thermalLimitKw: thermalLimitKw,
-    headroomRemainingKw: Math.round(headroomRemainingKw * 10) / 10,
-    isThermalTripRisk,
-    standardDnnPredictionKw: Math.round(standardDnnKw * 10) / 10,
-    pinnPhysicsGainKw: Math.round(Math.abs(standardDnnKw - finalPinnKw) * 10) / 10,
-    modelMetadata: {
-      name: pinnWeights.model_name,
-      framework: pinnWeights.framework,
-      totalParameters: pinnWeights.total_parameters,
-      sourceFile: pinnWeights.source_file,
-    },
-  }
+function weightsVector(input: Vector, weightKey: 'fc.0.weight' | 'fc.2.weight', biasKey: 'fc.0.bias' | 'fc.2.bias', activation?: (value: number) => number): Vector {
+  const weights = trainedModel.weights[weightKey] as Matrix
+  const biases = trainedModel.weights[biasKey] as Vector
+  return linear(input, weights, biases, activation)
 }

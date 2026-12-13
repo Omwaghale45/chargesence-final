@@ -1,4 +1,4 @@
-import { ShieldCheck, Cpu, Zap, Award, Globe, Users, CheckCircle2, ArrowRight, Sun, Network } from 'lucide-react'
+import { Zap, Network } from 'lucide-react'
 
 export function AboutChargeSense() {
   return (
@@ -21,7 +21,7 @@ export function AboutChargeSense() {
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 space-y-16">
         {/* Core Pillars */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="p-8 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between">
             <div>
               <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-6">
@@ -33,19 +33,6 @@ export function AboutChargeSense() {
               </p>
             </div>
             <span className="text-xs text-emerald-700 font-bold mt-6">45% Peak Load Reduction</span>
-          </div>
-
-          <div className="p-8 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between">
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-cyan-50 text-cyan-600 flex items-center justify-center mb-6">
-                <Sun className="w-6 h-6 text-cyan-600" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900 font-space">Solar-Grid Synergy</h3>
-              <p className="text-slate-600 text-xs sm:text-sm mt-3 leading-relaxed">
-                Matches surplus rooftop solar generation with real-time EV charging demand, passing automatic 15-25% tariff discounts to EV drivers during solar peak hours.
-              </p>
-            </div>
-            <span className="text-xs text-cyan-700 font-bold mt-6">100% Verified Clean Energy</span>
           </div>
 
           <div className="p-8 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between">
